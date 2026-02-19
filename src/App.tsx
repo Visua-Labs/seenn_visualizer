@@ -1,0 +1,303 @@
+import { useMemo } from "react";
+
+type SliderSpec = {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+};
+
+function SliderRow({ items }: { items: SliderSpec[] }) {
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+        gap: 12,
+        width: "100%",
+        padding: "12px 16px",
+        background: "rgba(255,255,255,0.04)",
+        border: "1px solid rgba(255,255,255,0.08)",
+        borderRadius: 14,
+      }}
+    >
+      {items.map((s) => (
+        <div key={s.key} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 13 }}>{s.label}</span>
+            <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}>{s.value}</span>
+          </div>
+
+          {/* Skeleton slider (not wired yet) */}
+          <input
+            type="range"
+            min={s.min}
+            max={s.max}
+            step={s.step}
+            defaultValue={s.value}
+            style={{ width: "100%", accentColor: "#7aa2ff" }}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SquarePanel({
+  title,
+  subtitle,
+  children,
+  height = 220,
+}: {
+  title?: string;
+  subtitle?: string;
+  children?: React.ReactNode;
+  height?: number;
+}) {
+  return (
+    <div
+      style={{
+        background: "rgba(255,255,255,0.035)",
+        border: "1px solid rgba(255,255,255,0.08)",
+        borderRadius: 16,
+        padding: 12,
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
+      }}
+    >
+      {(title || subtitle) && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          {title && (
+            <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 14, fontWeight: 600 }}>
+              {title}
+            </div>
+          )}
+          {subtitle && (
+            <div style={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}>{subtitle}</div>
+          )}
+        </div>
+      )}
+
+      <div
+        style={{
+          width: "100%",
+          aspectRatio: "1 / 1",
+          height,
+          maxHeight: height,
+          borderRadius: 14,
+          border: "1px solid rgba(255,255,255,0.08)",
+          background:
+            "linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))",
+          position: "relative",
+          overflow: "hidden",
+        }}
+      >
+        {/* subtle grid texture */}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            backgroundImage:
+              "linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)",
+            backgroundSize: "24px 24px",
+            opacity: 0.25,
+            pointerEvents: "none",
+          }}
+        />
+        <div style={{ position: "absolute", inset: 0, padding: 12 }}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function ActivationGrid({
+  title,
+  count = 24,
+  columns = 3,
+}: {
+  title: string;
+  count?: number;
+  columns?: number;
+}) {
+  const rows = Math.ceil(count / columns);
+
+  return (
+    <div
+      style={{
+        background: "rgba(255,255,255,0.035)",
+        border: "1px solid rgba(255,255,255,0.08)",
+        borderRadius: 16,
+        padding: 12,
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
+        minWidth: 160,
+      }}
+    >
+      <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 13, fontWeight: 600 }}>
+        {title}
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: `repeat(${columns}, 1fr)`,
+          gap: 8,
+          alignContent: "start",
+        }}
+      >
+        {Array.from({ length: rows * columns }).map((_, i) => {
+          const active = i < count;
+          return (
+            <div
+              key={i}
+              style={{
+                width: "100%",
+                aspectRatio: "1 / 1",
+                borderRadius: 8,
+                border: "1px solid rgba(255,255,255,0.10)",
+                background: active
+                  ? "rgba(255,255,255,0.05)"
+                  : "rgba(255,255,255,0.02)",
+                opacity: active ? 1 : 0.25,
+              }}
+              title={active ? `Filter ${i + 1}` : ""}
+            />
+          );
+        })}
+      </div>
+
+      <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 11 }}>
+        {count} placeholder maps
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const sliders = useMemo<SliderSpec[]>(
+    () => [
+      { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
+      { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 1 },
+      { key: "kernel", label: "Kernel Size", min: 2, max: 7, step: 1, value: 3 },
+      { key: "filters1", label: "Conv. 1 Number of Filters", min: 8, max: 32, step: 8, value: 16 },
+      { key: "filters2", label: "Conv. 2 Number of Filters", min: 8, max: 32, step: 4, value: 16 },
+    ],
+    []
+  );
+
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "#111317",
+        color: "white",
+        fontFamily:
+          'ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"',
+      }}
+    >
+      <div
+        style={{
+          margin: "0 auto",
+          padding: "28px 18px 24px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 18,
+        }}
+      >
+        {/* Title */}
+        <div style={{ textAlign: "center", marginTop: 6 }}>
+          <div style={{ fontSize: 50, fontWeight: 800, letterSpacing: 0.5 }}>
+            CNN Visualizer
+          </div>
+        </div>
+
+        {/* Hyperparameters */}
+        <SliderRow items={sliders} />
+
+        {/* Main layout: 15 / 50 / 35 */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "15fr 55fr 30fr",
+            gap: 16,
+            alignItems: "start",
+          }}
+        >
+          {/* Left column (2 rows) */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <SquarePanel title="Custom Input" subtitle="Draw your own input and see where it lands on the embedding space." height={240}>
+            </SquarePanel>
+
+            <SquarePanel title="MNIST Dataset" subtitle="" height={240}>
+              {/* Placeholder for MNIST image — later swap to <img src="/mnist.png" ... /> */}
+              <div
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  borderRadius: 12,
+                  background:
+                    "radial-gradient(circle at 30% 25%, rgba(122,162,255,0.25), transparent 55%), radial-gradient(circle at 70% 70%, rgba(255,255,255,0.12), transparent 55%), rgba(255,255,255,0.02)",
+                  border: "1px solid rgba(255,255,255,0.10)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "rgba(255,255,255,0.65)",
+                  fontSize: 12,
+                }}
+              >
+                MNIST image goes here
+              </div>
+            </SquarePanel>
+          </div>
+
+          {/* Middle column: layer subcolumns */}
+          <div
+            style={{
+              background: "rgba(255,255,255,0.02)",
+              border: "1px solid rgba(255,255,255,0.06)",
+              borderRadius: 16,
+              padding: 12,
+            }}
+          >
+            <div
+              style={{
+                color: "rgba(255,255,255,0.85)",
+                fontSize: 14,
+                fontWeight: 700,
+                marginBottom: 10,
+              }}
+            >
+              Activation Maps of Convolutional Layers
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(4, minmax(200px, 1fr))",
+                gap: 12,
+                overflowX: "auto",
+                paddingBottom: 4,
+              }}
+            >
+              <ActivationGrid title="Conv. Layer 1" count={24} columns={3} />
+              <ActivationGrid title="Conv. Layer 2" count={24} columns={3} />
+              <ActivationGrid title="FC Layer 1" count={16} columns={4} />
+              <ActivationGrid title="FC Layer 2" count={10} columns={5} />
+            </div>
+          </div>
+
+          {/* Right column: UMAP big square */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <SquarePanel title="Latent Space Projection" subtitle="Projection of the test-set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings." height={240}>
+              
+            </SquarePanel>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
