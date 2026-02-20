@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 type SliderSpec = {
   key: string;
@@ -9,14 +9,14 @@ type SliderSpec = {
   value: number;
 };
 
-function SliderRow({ items }: { items: SliderSpec[] }) {
+function SliderRow({ items, onChange }: { items: SliderSpec[]; onChange: (key: string, value: number) => void; }) {
   return (
     <div
       style={{
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-        gap: 12,
-        width: "100%",
+        gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+        gap: 100,
+        width: "98%",
         padding: "12px 16px",
         background: "rgba(255,255,255,0.04)",
         border: "1px solid rgba(255,255,255,0.08)",
@@ -25,19 +25,19 @@ function SliderRow({ items }: { items: SliderSpec[] }) {
     >
       {items.map((s) => (
         <div key={s.key} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 13 }}>{s.label}</span>
-            <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}>{s.value}</span>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, paddingLeft: 3 }}>
+            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 16 }}>{s.label}</span>
+            <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 16 }}>{s.value}</span>
           </div>
 
-          {/* Skeleton slider (not wired yet) */}
           <input
             type="range"
             min={s.min}
             max={s.max}
             step={s.step}
-            defaultValue={s.value}
-            style={{ width: "100%", accentColor: "#7aa2ff" }}
+            value={s.value}
+            onChange={(e) => onChange(s.key, Number(e.target.value))}
+            style={{ width: "100%", accentColor: "#cd5ffc" }}
           />
         </div>
       ))}
@@ -178,15 +178,14 @@ function ActivationGrid({
 }
 
 export default function App() {
-  const sliders = useMemo<SliderSpec[]>(
-    () => [
+  const [sliders, setSliders] = useState<SliderSpec[]>(
+    [
       { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
       { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 1 },
       { key: "kernel", label: "Kernel Size", min: 2, max: 7, step: 1, value: 3 },
       { key: "filters1", label: "Conv. 1 Number of Filters", min: 8, max: 32, step: 8, value: 16 },
       { key: "filters2", label: "Conv. 2 Number of Filters", min: 8, max: 32, step: 4, value: 16 },
     ],
-    []
   );
 
   return (
@@ -216,7 +215,16 @@ export default function App() {
         </div>
 
         {/* Hyperparameters */}
-        <SliderRow items={sliders} />
+        <SliderRow
+          items={sliders}
+          onChange={(key, newValue) => {
+            setSliders(prev =>
+              prev.map(s =>
+                s.key === key ? { ...s, value: newValue } : s
+              )
+            );
+          }}
+        />
 
         {/* Main layout: 15 / 50 / 35 */}
         <div
