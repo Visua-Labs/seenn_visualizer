@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import {useState } from "react";
+// @ts-ignore
+import { startTraining } from "./model/nn.js";
 
 type SliderSpec = {
   key: string;
@@ -178,6 +180,14 @@ function ActivationGrid({
 }
 
 export default function App() {
+  const [training, setTraining] = useState(false);
+
+  async function handleTrain() {
+    setTraining(true);
+    await startTraining();
+    setTraining(false);
+  }
+
   const [sliders, setSliders] = useState<SliderSpec[]>(
     [
       { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
@@ -187,7 +197,8 @@ export default function App() {
       { key: "filters2", label: "Conv. 2 Number of Filters", min: 8, max: 32, step: 4, value: 16 },
     ],
   );
-
+  const filters1 = sliders.find(s => s.key === "filters1")!.value;
+  const filters2 = sliders.find(s => s.key === "filters2")!.value;
   return (
     <div
       style={{
@@ -213,7 +224,23 @@ export default function App() {
             CNN Visualizer
           </div>
         </div>
-
+        {/* Train button */}
+        <div style={{ padding: 16, display: "flex", justifyContent: "center" }}>
+          <button
+            onClick={handleTrain}
+            disabled={training}
+            style={{
+              padding: "10px 24px",
+              background: training ? "rgba(205,95,252,0.4)" : "#cd5ffc",
+              color: "white",
+              border: "none",
+              borderRadius: 10,
+              fontSize: 15,
+              cursor: training ? "not-allowed" : "pointer",
+            }}
+          >{training ? "Training..." : "Start Training"}
+          </button>
+        </div>
         {/* Hyperparameters */}
         <SliderRow
           items={sliders}
@@ -291,8 +318,8 @@ export default function App() {
                 paddingBottom: 4,
               }}
             >
-              <ActivationGrid title="Conv. Layer 1" count={24} columns={3} />
-              <ActivationGrid title="Conv. Layer 2" count={24} columns={3} />
+              <ActivationGrid title="Conv. Layer 1" count={filters1} columns={3} />
+              <ActivationGrid title="Conv. Layer 2" count={filters2} columns={3} />
               <ActivationGrid title="FC Layer 1" count={16} columns={4} />
               <ActivationGrid title="FC Layer 2" count={10} columns={5} />
             </div>
