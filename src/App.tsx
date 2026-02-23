@@ -1,4 +1,4 @@
-import {useState } from "react";
+import { useEffect, useRef, useState } from "react";
 // @ts-ignore
 import { startTraining } from "./model/nn.js";
 
@@ -73,12 +73,12 @@ function SquarePanel({
       {(title || subtitle) && (
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {title && (
-            <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 14, fontWeight: 600 }}>
+            <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 18, fontWeight: 600 }}>
               {title}
             </div>
           )}
           {subtitle && (
-            <div style={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}>{subtitle}</div>
+            <div style={{ color: "rgba(255,255,255,0.6)", fontSize: 14 }}>{subtitle}</div>
           )}
         </div>
       )}
@@ -97,7 +97,6 @@ function SquarePanel({
           overflow: "hidden",
         }}
       >
-        {/* subtle grid texture */}
         <div
           style={{
             position: "absolute",
@@ -112,6 +111,277 @@ function SquarePanel({
         <div style={{ position: "absolute", inset: 0, padding: 12 }}>{children}</div>
       </div>
     </div>
+  );
+}
+
+type ToolMode = "draw" | "erase";
+
+function DrawCanvas({
+  size = 240,
+  brushSize = 18,
+}: {
+  size?: number;
+  brushSize?: number;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+  const lastPosRef = useRef<{ x: number; y: number } | null>(null);
+
+  const [mode, setMode] = useState<ToolMode>("draw");
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    canvas.width = size;
+    canvas.height = size;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+  }, [size]);
+
+  function getCanvasPoint(e: PointerEvent) {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+
+    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+
+    return { x, y };
+  }
+
+  function strokeLine(from: { x: number; y: number }, to: { x: number; y: number }) {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    if (mode === "draw") {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.strokeStyle = "white";
+    } else {
+      // Erase: remove pixels (reveals black background)
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.strokeStyle = "rgba(0,0,0,1)";
+    }
+
+    ctx.lineWidth = brushSize;
+
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+  }
+
+  function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    canvas.setPointerCapture(e.pointerId);
+
+    drawingRef.current = true;
+    const p = getCanvasPoint(e.nativeEvent);
+    lastPosRef.current = p;
+
+    strokeLine(p, p);
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!drawingRef.current) return;
+    const last = lastPosRef.current;
+    if (!last) return;
+
+    const p = getCanvasPoint(e.nativeEvent);
+    strokeLine(last, p);
+    lastPosRef.current = p;
+  }
+
+  function stopDrawing(e: React.PointerEvent<HTMLCanvasElement>) {
+    drawingRef.current = false;
+    lastPosRef.current = null;
+
+    const canvas = canvasRef.current;
+    if (canvas) {
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+      }
+    }
+  }
+
+  function clearCanvas() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, height: "100%" }}>
+      <div
+        style={{
+          width: "100%",
+          aspectRatio: "1 / 1",
+          borderRadius: 12,
+          overflow: "hidden",
+          border: "1px solid rgba(255,255,255,0.10)",
+          background: "black",
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={stopDrawing}
+          onPointerCancel={stopDrawing}
+          onPointerLeave={stopDrawing}
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "block",
+            touchAction: "none", // important for touch drawing
+            cursor: mode === "erase" ? "crosshair" : "crosshair",
+          }}
+        />
+      </div>
+
+      <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
+        <button
+          onClick={() => setMode("draw")}
+          style={{
+            padding: "6px 10px",
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.12)",
+            background: mode === "draw" ? "rgba(122,162,255,0.25)" : "rgba(255,255,255,0.06)",
+            color: "rgba(255,255,255,0.9)",
+            cursor: "pointer",
+          }}
+        >
+          Draw
+        </button>
+
+        <button
+          onClick={() => setMode("erase")}
+          style={{
+            padding: "6px 10px",
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.12)",
+            background: mode === "erase" ? "rgba(255,140,140,0.22)" : "rgba(255,255,255,0.06)",
+            color: "rgba(255,255,255,0.9)",
+            cursor: "pointer",
+          }}
+        >
+          Erase
+        </button>
+
+        <button
+          onClick={clearCanvas}
+          style={{
+            padding: "6px 10px",
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.12)",
+            background: "rgba(255,255,255,0.06)",
+            color: "rgba(255,255,255,0.9)",
+            cursor: "pointer",
+          }}
+        >
+          Clear
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type DatasetKey = "mnist" | "fashion-mnist";
+
+function DatasetTile({
+  label,
+  imageSrc,
+  selected,
+  onClick,
+}: {
+  label: string;
+  imageSrc: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        position: "relative",
+        width: "100%",
+        aspectRatio: "1 / 1",
+        borderRadius: 14,
+        overflow: "hidden",
+        cursor: "pointer",
+        border: selected
+          ? "2px solid #cd5ffc"
+          : "1px solid rgba(255,255,255,0.12)",
+        padding: 0,
+        background: "black",
+      }}
+    >
+      {/* Image */}
+      <img
+        src={imageSrc}
+        alt={label}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          objectPosition: "center",
+          filter: selected ? "brightness(0.85)" : "brightness(0.65)",
+          transition: "0.2s ease",
+        }}
+      />
+
+      {/* Dark overlay for readability */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: selected
+            ? "rgba(0,0,0,0.35)"
+            : "rgba(0,0,0,0.5)",
+        }}
+      />
+
+      {/* Centered label */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "white",
+          fontWeight: 700,
+          fontSize: 14,
+          letterSpacing: 0.5,
+          textAlign: "center",
+          padding: 10,
+        }}
+      >
+        {label}
+      </div>
+    </button>
   );
 }
 
@@ -136,10 +406,10 @@ function ActivationGrid({
         display: "flex",
         flexDirection: "column",
         gap: 10,
-        minWidth: 160,
+        minWidth: 200,
       }}
     >
-      <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 13, fontWeight: 600 }}>
+      <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 16, fontWeight: 600 }}>
         {title}
       </div>
 
@@ -147,8 +417,10 @@ function ActivationGrid({
         style={{
           display: "grid",
           gridTemplateColumns: `repeat(${columns}, 1fr)`,
-          gap: 8,
-          alignContent: "start",
+          gap: 10,
+          alignContent: "center",
+          justifyContent: "center",
+          padding: 5
         }}
       >
         {Array.from({ length: rows * columns }).map((_, i) => {
@@ -171,9 +443,95 @@ function ActivationGrid({
           );
         })}
       </div>
+    </div>
+  );
+}
 
-      <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 11 }}>
-        {count} placeholder maps
+function clamp01(x: number) {
+  return Math.max(0, Math.min(1, x));
+}
+
+function FCGrid({
+  title,
+  neuronCount,
+  values,
+  rowsPerColumn = 32,
+  cellSize = 12,
+  columnGap = 8,
+  rowGap = 2,
+}: {
+  title: string;
+  neuronCount: number;
+  values?: number[];
+  rowsPerColumn?: number;
+  cellSize?: number;
+  columnGap?: number;
+  rowGap?: number;
+}) {
+  const cols = Math.ceil(neuronCount / rowsPerColumn);
+
+  const displayValues =
+    values && values.length >= neuronCount
+      ? values.slice(0, neuronCount)
+      : Array.from({ length: neuronCount }, () => 0.15);
+
+  return (
+    <div
+      style={{
+        background: "rgba(255,255,255,0.035)",
+        border: "1px solid rgba(255,255,255,0.08)",
+        borderRadius: 14,
+        padding: 10,
+        width: "fit-content",
+        maxWidth: "100%",
+      }}
+    >
+      <div
+        style={{
+          color: "rgba(255,255,255,0.9)",
+          fontSize: 12,
+          fontWeight: 600,
+          marginBottom: 8,
+          whiteSpace: "nowrap",
+        }}
+      >
+        {title}
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
+          gridAutoRows: `${cellSize}px`,
+          columnGap,
+          rowGap,
+          padding: 6,
+          justifyContent: "center"
+        }}
+      >
+        {displayValues.map((v, i) => {
+          const a = clamp01(v);
+          const shade = Math.round(a * 255);
+          const bg = `rgb(${shade},${shade},${shade})`;
+
+          const col = Math.floor(i / rowsPerColumn);
+          const row = i % rowsPerColumn;
+
+          return (
+            <div
+              key={i}
+              style={{
+                gridColumn: col + 1,
+                gridRow: row + 1,
+                width: cellSize,
+                height: cellSize,
+                background: bg,
+                borderRadius: 1,
+              }}
+              title={`Neuron ${i + 1}: ${a.toFixed(3)}`}
+            />
+          );
+        })}
       </div>
     </div>
   );
@@ -197,8 +555,10 @@ export default function App() {
       { key: "filters2", label: "Conv. 2 Number of Filters", min: 8, max: 32, step: 4, value: 16 },
     ],
   );
-  const filters1 = sliders.find(s => s.key === "filters1")!.value;
-  const filters2 = sliders.find(s => s.key === "filters2")!.value;
+  // const filters1 = sliders.find(s => s.key === "filters1")!.value;
+  // const filters2 = sliders.find(s => s.key === "filters2")!.value;
+
+  const [dataset, setDataset] = useState<DatasetKey>("mnist");
   return (
     <div
       style={{
@@ -238,7 +598,7 @@ export default function App() {
               fontSize: 15,
               cursor: training ? "not-allowed" : "pointer",
             }}
-          >{training ? "Training..." : "Start Training"}
+          >{training ? "Pause Training" : "Start Training"}
           </button>
         </div>
         {/* Hyperparameters */}
@@ -257,34 +617,40 @@ export default function App() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "15fr 55fr 30fr",
+            gridTemplateColumns: "15fr 45fr 40fr",
             gap: 16,
             alignItems: "start",
           }}
         >
           {/* Left column (2 rows) */}
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <SquarePanel title="Custom Input" subtitle="Draw your own input and see where it lands on the embedding space." height={240}>
+            <SquarePanel title="Custom Input" subtitle="Draw your own input and see where it lands on the embedding space." height={300}>
+              <DrawCanvas size={240} brushSize={18} />
             </SquarePanel>
 
-            <SquarePanel title="MNIST Dataset" subtitle="" height={240}>
-              {/* Placeholder for MNIST image — later swap to <img src="/mnist.png" ... /> */}
+            <SquarePanel title="Dataset" subtitle="Choose a dataset to train your CNN on." height={160}>
               <div
                 style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: 12,
                   width: "100%",
                   height: "100%",
-                  borderRadius: 12,
-                  background:
-                    "radial-gradient(circle at 30% 25%, rgba(122,162,255,0.25), transparent 55%), radial-gradient(circle at 70% 70%, rgba(255,255,255,0.12), transparent 55%), rgba(255,255,255,0.02)",
-                  border: "1px solid rgba(255,255,255,0.10)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "rgba(255,255,255,0.65)",
-                  fontSize: 12,
                 }}
               >
-                MNIST image goes here
+                <DatasetTile
+                  label="MNIST"
+                  imageSrc="/mnist.png"
+                  selected={dataset === "mnist"}
+                  onClick={() => setDataset("mnist")}
+                />
+
+                <DatasetTile
+                  label="Fashion-MNIST"
+                  imageSrc="/fashion_mnist.png"
+                  selected={dataset === "fashion-mnist"}
+                  onClick={() => setDataset("fashion-mnist")}
+                />
               </div>
             </SquarePanel>
           </div>
@@ -301,7 +667,7 @@ export default function App() {
             <div
               style={{
                 color: "rgba(255,255,255,0.85)",
-                fontSize: 14,
+                fontSize: 18,
                 fontWeight: 700,
                 marginBottom: 10,
               }}
@@ -312,22 +678,33 @@ export default function App() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(4, minmax(200px, 1fr))",
+                gridTemplateColumns: "repeat(2, minmax(200px, 1fr)) min-content",
                 gap: 12,
                 overflowX: "auto",
                 paddingBottom: 4,
+                alignItems: "start",
               }}
             >
-              <ActivationGrid title="Conv. Layer 1" count={filters1} columns={3} />
-              <ActivationGrid title="Conv. Layer 2" count={filters2} columns={3} />
-              <ActivationGrid title="FC Layer 1" count={16} columns={4} />
-              <ActivationGrid title="FC Layer 2" count={10} columns={5} />
+              <ActivationGrid title="Conv Layer 1" count={32} columns={4} />
+              <ActivationGrid title="Conv Layer 2" count={16} columns={4} />
+
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  gap: 8,
+                  alignItems: "flex-start",
+                }}
+              >
+                <FCGrid title="FC Layer 1" neuronCount={64} />
+                <FCGrid title="FC Layer 2" neuronCount={10} rowsPerColumn={10} />
+              </div>
             </div>
           </div>
 
           {/* Right column: UMAP big square */}
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <SquarePanel title="Latent Space Projection" subtitle="Projection of the test-set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings." height={240}>
+            <SquarePanel title="Latent Space Projection" subtitle="Projection of the test-set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings." height={400}>
               
             </SquarePanel>
           </div>
