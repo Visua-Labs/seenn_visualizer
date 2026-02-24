@@ -1,0 +1,540 @@
+import { useEffect, useRef, useState } from "react";
+// @ts-ignore
+import { startTraining } from "./model/nn.js";
+//import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+
+export type SliderSpec = {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+};
+
+export function SliderRow({ items, onChange }: { items: SliderSpec[]; onChange: (key: string, value: number) => void; }) {
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+        gap: 50,
+        //width: "98%",
+        flex: 1,
+        padding: "12px 16px",
+        background: "rgba(255,255,255,0.04)",
+        border: "1px solid rgba(255,255,255,0.08)",
+        borderRadius: 14,
+      }}
+    >
+      {items.map((s) => (
+        <div key={s.key} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, paddingLeft: 3 }}>
+            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 16 }}>{s.label}</span>
+            <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 16 }}>{s.value}</span>
+          </div>
+
+          <input
+            type="range"
+            min={s.min}
+            max={s.max}
+            step={s.step}
+            value={s.value}
+            onChange={(e) => onChange(s.key, Number(e.target.value))}
+            style={{ width: "100%", accentColor: "#cd5ffc" }}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SquarePanel({
+  title,
+  subtitle,
+  children,
+  height = 220,
+}: {
+  title?: string;
+  subtitle?: string;
+  children?: React.ReactNode;
+  height?: number;
+}) {
+  return (
+    <div
+      style={{
+        background: "rgba(255,255,255,0.035)",
+        border: "1px solid rgba(255,255,255,0.08)",
+        borderRadius: 16,
+        padding: 12,
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
+      }}
+    >
+      {(title || subtitle) && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          {title && (
+            <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 18, fontWeight: 600 }}>
+              {title}
+            </div>
+          )}
+          {subtitle && (
+            <div style={{ color: "rgba(255,255,255,0.6)", fontSize: 14 }}>{subtitle}</div>
+          )}
+        </div>
+      )}
+
+      <div
+        style={{
+          width: "100%",
+          aspectRatio: "1 / 1",
+          height,
+          maxHeight: height,
+          borderRadius: 14,
+          border: "1px solid rgba(255,255,255,0.08)",
+          background:
+            "linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))",
+          position: "relative",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            backgroundImage:
+              "linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)",
+            backgroundSize: "24px 24px",
+            opacity: 0.25,
+            pointerEvents: "none",
+          }}
+        />
+        <div style={{ position: "absolute", inset: 0, padding: 12 }}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export type ToolMode = "draw" | "erase";
+
+export function DrawCanvas({
+  size = 240,
+  brushSize = 18,
+}: {
+  size?: number;
+  brushSize?: number;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+  const lastPosRef = useRef<{ x: number; y: number } | null>(null);
+
+  const [mode, setMode] = useState<ToolMode>("draw");
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    canvas.width = size;
+    canvas.height = size;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+  }, [size]);
+
+  function getCanvasPoint(e: PointerEvent) {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+
+    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+
+    return { x, y };
+  }
+
+  function strokeLine(from: { x: number; y: number }, to: { x: number; y: number }) {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    if (mode === "draw") {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.strokeStyle = "white";
+    } else {
+      // Erase: remove pixels (reveals black background)
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.strokeStyle = "rgba(0,0,0,1)";
+    }
+
+    ctx.lineWidth = brushSize;
+
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+  }
+
+  function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    canvas.setPointerCapture(e.pointerId);
+
+    drawingRef.current = true;
+    const p = getCanvasPoint(e.nativeEvent);
+    lastPosRef.current = p;
+
+    strokeLine(p, p);
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!drawingRef.current) return;
+    const last = lastPosRef.current;
+    if (!last) return;
+
+    const p = getCanvasPoint(e.nativeEvent);
+    strokeLine(last, p);
+    lastPosRef.current = p;
+  }
+
+  function stopDrawing(e: React.PointerEvent<HTMLCanvasElement>) {
+    drawingRef.current = false;
+    lastPosRef.current = null;
+
+    const canvas = canvasRef.current;
+    if (canvas) {
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+      }
+    }
+  }
+
+  function clearCanvas() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, height: "100%" }}>
+      <div
+        style={{
+          width: "100%",
+          aspectRatio: "1 / 1",
+          borderRadius: 12,
+          overflow: "hidden",
+          border: "1px solid rgba(255,255,255,0.10)",
+          background: "black",
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={stopDrawing}
+          onPointerCancel={stopDrawing}
+          onPointerLeave={stopDrawing}
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "block",
+            touchAction: "none", // important for touch drawing
+            cursor: mode === "erase" ? "crosshair" : "crosshair",
+          }}
+        />
+      </div>
+
+      <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
+        <button
+          onClick={() => setMode("draw")}
+          style={{
+            padding: "6px 10px",
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.12)",
+            background: mode === "draw" ? "rgba(122,162,255,0.25)" : "rgba(255,255,255,0.06)",
+            color: "rgba(255,255,255,0.9)",
+            cursor: "pointer",
+          }}
+        >
+          Draw
+        </button>
+
+        <button
+          onClick={() => setMode("erase")}
+          style={{
+            padding: "6px 10px",
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.12)",
+            background: mode === "erase" ? "rgba(255,140,140,0.22)" : "rgba(255,255,255,0.06)",
+            color: "rgba(255,255,255,0.9)",
+            cursor: "pointer",
+          }}
+        >
+          Erase
+        </button>
+
+        <button
+          onClick={clearCanvas}
+          style={{
+            padding: "6px 10px",
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.12)",
+            background: "rgba(255,255,255,0.06)",
+            color: "rgba(255,255,255,0.9)",
+            cursor: "pointer",
+          }}
+        >
+          Clear
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export type DatasetKey = "mnist" | "fashion-mnist";
+
+export function DatasetTile({
+  label,
+  imageSrc,
+  selected,
+  onClick,
+}: {
+  label: string;
+  imageSrc: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        position: "relative",
+        width: "100%",
+        aspectRatio: "1 / 1",
+        borderRadius: 14,
+        overflow: "hidden",
+        cursor: "pointer",
+        border: selected
+          ? "2px solid #cd5ffc"
+          : "1px solid rgba(255,255,255,0.12)",
+        padding: 0,
+        background: "black",
+      }}
+    >
+      {/* Image */}
+      <img
+        src={imageSrc}
+        alt={label}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          objectPosition: "center",
+          filter: selected ? "brightness(0.85)" : "brightness(0.65)",
+          transition: "0.2s ease",
+        }}
+      />
+
+      {/* Dark overlay for readability */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: selected
+            ? "rgba(0,0,0,0.35)"
+            : "rgba(0,0,0,0.5)",
+        }}
+      />
+
+      {/* Centered label */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "white",
+          fontWeight: 700,
+          fontSize: 14,
+          letterSpacing: 0.5,
+          textAlign: "center",
+          padding: 10,
+        }}
+      >
+        {label}
+      </div>
+    </button>
+  );
+}
+
+export function ActivationGrid({
+  title,
+  count = 24,
+  columns = 3,
+}: {
+  title: string;
+  count?: number;
+  columns?: number;
+}) {
+  const rows = Math.ceil(count / columns);
+
+  return (
+    <div
+      style={{
+        background: "rgba(255,255,255,0.035)",
+        border: "1px solid rgba(255,255,255,0.08)",
+        borderRadius: 16,
+        padding: 12,
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
+        minWidth: 200,
+      }}
+    >
+      <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 16, fontWeight: 600 }}>
+        {title}
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: `repeat(${columns}, 1fr)`,
+          gap: 10,
+          alignContent: "center",
+          justifyContent: "center",
+          padding: 5
+        }}
+      >
+        {Array.from({ length: rows * columns }).map((_, i) => {
+          const active = i < count;
+          return (
+            <div
+              key={i}
+              style={{
+                width: "100%",
+                aspectRatio: "1 / 1",
+                borderRadius: 8,
+                border: "1px solid rgba(255,255,255,0.10)",
+                background: active
+                  ? "rgba(255,255,255,0.05)"
+                  : "rgba(255,255,255,0.02)",
+                opacity: active ? 1 : 0.25,
+              }}
+              title={active ? `Filter ${i + 1}` : ""}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function clamp01(x: number) {
+  return Math.max(0, Math.min(1, x));
+}
+
+export function FCGrid({
+  title,
+  neuronCount,
+  values,
+  rowsPerColumn = 32,
+  cellSize = 12,
+  columnGap = 8,
+  rowGap = 2,
+}: {
+  title: string;
+  neuronCount: number;
+  values?: number[];
+  rowsPerColumn?: number;
+  cellSize?: number;
+  columnGap?: number;
+  rowGap?: number;
+}) {
+  const cols = Math.ceil(neuronCount / rowsPerColumn);
+
+  const displayValues =
+    values && values.length >= neuronCount
+      ? values.slice(0, neuronCount)
+      : Array.from({ length: neuronCount }, () => 0.15);
+
+  return (
+    <div
+      style={{
+        background: "rgba(255,255,255,0.035)",
+        border: "1px solid rgba(255,255,255,0.08)",
+        borderRadius: 14,
+        padding: 10,
+        width: "fit-content",
+        maxWidth: "100%",
+      }}
+    >
+      <div
+        style={{
+          color: "rgba(255,255,255,0.9)",
+          fontSize: 12,
+          fontWeight: 600,
+          marginBottom: 8,
+          whiteSpace: "nowrap",
+        }}
+      >
+        {title}
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
+          gridAutoRows: `${cellSize}px`,
+          columnGap,
+          rowGap,
+          padding: 6,
+          justifyContent: "center"
+        }}
+      >
+        {displayValues.map((v, i) => {
+          const a = clamp01(v);
+          const shade = Math.round(a * 255);
+          const bg = `rgb(${shade},${shade},${shade})`;
+
+          const col = Math.floor(i / rowsPerColumn);
+          const row = i % rowsPerColumn;
+
+          return (
+            <div
+              key={i}
+              style={{
+                gridColumn: col + 1,
+                gridRow: row + 1,
+                width: cellSize,
+                height: cellSize,
+                background: bg,
+                borderRadius: 1,
+              }}
+              title={`Neuron ${i + 1}: ${a.toFixed(3)}`}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
