@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 // @ts-ignore
 import { startTraining } from "./model/nn.js";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
 type SliderSpec = {
   key: string;
@@ -17,8 +18,9 @@ function SliderRow({ items, onChange }: { items: SliderSpec[]; onChange: (key: s
       style={{
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-        gap: 100,
-        width: "98%",
+        gap: 50,
+        //width: "98%",
+        flex: 1,
         padding: "12px 16px",
         background: "rgba(255,255,255,0.04)",
         border: "1px solid rgba(255,255,255,0.08)",
@@ -539,10 +541,21 @@ function FCGrid({
 
 export default function App() {
   const [training, setTraining] = useState(false);
+  const [trainLossData, setTrainLossData] = useState<{batch: number, loss: number}[]>([]);
+  const [valLossData, setValLossData] = useState<{epoch: number, loss: number}[]>([]);
 
   async function handleTrain() {
     setTraining(true);
-    await startTraining();
+    setTrainLossData([]);
+    setValLossData([]);
+    await startTraining(
+      (batch: number, loss: number) => {
+        setTrainLossData(prev => [...prev, { batch, loss }]);
+      },
+      (epoch: number, loss: number) => {
+        setValLossData(prev => [...prev, { epoch, loss }]);
+      }
+    );
     setTraining(false);
   }
 
@@ -584,34 +597,49 @@ export default function App() {
             CNN Visualizer
           </div>
         </div>
-        {/* Train button */}
-        <div style={{ padding: 16, display: "flex", justifyContent: "center" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          {/* Train button */}
           <button
             onClick={handleTrain}
             disabled={training}
             style={{
+              width: 44,
+              height: 44,
               padding: "10px 24px",
               background: training ? "rgba(205,95,252,0.4)" : "#cd5ffc",
               color: "white",
               border: "none",
-              borderRadius: 10,
-              fontSize: 15,
+              borderRadius: 15,
+              fontSize: 30,
               cursor: training ? "not-allowed" : "pointer",
+              flexShrink: 0, 
+              position: "relative",
             }}
-          >{training ? "Pause Training" : "Start Training"}
+          >
+            <span style={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: 18,
+              lineHeight: 1,
+            }}>
+            {training ? "⏸︎" : "▶︎"}
+            </span>
           </button>
+          {/* Hyperparameters */}
+          <SliderRow
+            items={sliders}
+            onChange={(key, newValue) => {
+              setSliders(prev =>
+                prev.map(s =>
+                  s.key === key ? { ...s, value: newValue } : s
+                )
+              );
+            }}
+          />
         </div>
-        {/* Hyperparameters */}
-        <SliderRow
-          items={sliders}
-          onChange={(key, newValue) => {
-            setSliders(prev =>
-              prev.map(s =>
-                s.key === key ? { ...s, value: newValue } : s
-              )
-            );
-          }}
-        />
 
         {/* Main layout: 15 / 50 / 35 */}
         <div
@@ -707,6 +735,73 @@ export default function App() {
             <SquarePanel title="Latent Space Projection" subtitle="Projection of the test-set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings." height={400}>
               
             </SquarePanel>
+            {/* Loss graphs */}
+            <div style={{
+              background: "rgba(255,255,255,0.035)",
+              border: "1px solid rgba(255,255,255,0.08)",
+              borderRadius: 16,
+              padding: 12,
+              display: "flex",
+              flexDirection: "column",
+              gap: 10,
+            }}>
+              <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 14, fontWeight: 600 }}>
+                Training Loss
+              </div>
+              <ResponsiveContainer width="100%" height={200}>
+                <LineChart data={trainLossData}>
+                  <XAxis
+                    dataKey="batch"
+                    label={{ value: "Batch", position: "insideBottom", offset: -2, fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
+                    tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10 }}
+                  />
+                  <YAxis
+                    label={{ value: "Loss", angle: -90, position: "insideLeft", fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
+                    tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10 }}
+                  />
+                  <Tooltip
+                    contentStyle={{ background: "#1e2025", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8 }}
+                    labelStyle={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}
+                    labelFormatter={(val) => `Batch ${val}`}
+                    formatter={(val) => [typeof val === "number" ? val.toFixed(4) : "", "Loss"]}
+                  />
+                  <Line type="monotone" dataKey="loss" stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+            <div style={{
+              background: "rgba(255,255,255,0.035)",
+              border: "1px solid rgba(255,255,255,0.08)",
+              borderRadius: 16,
+              padding: 12,
+              display: "flex",
+              flexDirection: "column",
+              gap: 10,
+            }}>
+              <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 14, fontWeight: 600 }}>
+                Validation Loss
+              </div>
+              <ResponsiveContainer width="100%" height={200}>
+                <LineChart data={valLossData}>
+                  <XAxis
+                    dataKey="epoch"
+                    label={{ value: "Epoch", position: "insideBottom", offset: -2, fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
+                    tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10 }}
+                  />
+                  <YAxis
+                    label={{ value: "Loss", angle: -90, position: "insideLeft", fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
+                    tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10 }}
+                  />
+                  <Tooltip
+                    contentStyle={{ background: "#1e2025", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8 }}
+                    labelStyle={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}
+                    labelFormatter={(val) => `Epoch ${val}`}
+                    formatter={(val) => [typeof val === "number" ? val.toFixed(4) : "", "Loss"]}
+                  />
+                  <Line type="monotone" dataKey="loss" stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       </div>
