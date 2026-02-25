@@ -213,10 +213,10 @@ export default function App() {
               gap: 10,
             }}>
               <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 14, fontWeight: 600 }}>
-                Training Loss
+                Training and Validation Losses
               </div>
               <ResponsiveContainer width="100%" height={200}>
-                <LineChart data={trainLossData}>
+                <LineChart data={[trainLossData, valLossData]}>
                   <XAxis
                     dataKey="batch"
                     label={{ value: "Batch", position: "insideBottom", offset: -2, fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
@@ -236,7 +236,7 @@ export default function App() {
                 </LineChart>
               </ResponsiveContainer>
             </div>
-            <div style={{
+            {/* <div style={{
               background: "rgba(255,255,255,0.035)",
               border: "1px solid rgba(255,255,255,0.08)",
               borderRadius: 16,
@@ -268,7 +268,7 @@ export default function App() {
                   <Line type="monotone" dataKey="loss" stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
                 </LineChart>
               </ResponsiveContainer>
-            </div>
+            </div> */}
           </div>
         </div>
       </div>
