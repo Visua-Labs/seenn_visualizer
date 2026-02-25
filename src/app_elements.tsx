@@ -138,7 +138,7 @@ export function SquarePanel({
   );
 }
 
-//
+// Type created to keep track of canvas internal drawing state
 export type ToolMode = "draw" | "erase";
 
 /*
@@ -165,7 +165,7 @@ export function DrawCanvas({
 
   const [mode, setMode] = useState<ToolMode>("draw");
 
-  // A function that initializes the canvas when the component is first rendered
+  // A function that initializes the canvas when the component is first rendered, making it fully black (blank) and setting lines to be rounded
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -195,10 +195,13 @@ export function DrawCanvas({
   output:
   - an object containing the x and y coordinates on the canvas corresponding to the pointer event
   */
-  function getCanvasPoint(e: PointerEvent) {
+  function getCanvasPoint(
+    e: PointerEvent
+  ) {
     const canvas = canvasRef.current!;
     const rect = canvas.getBoundingClientRect();
 
+    // Rect has CSS pixel coordinates, whereas canvas has an internal resolution, so these operations convert from real pixels on the screen to canvas pixels 
     const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
     const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
 
@@ -225,12 +228,12 @@ export function DrawCanvas({
     if (!ctx) return;
 
     if (mode === "draw") {
+      // drawing with white ink on top of what was already on canvas
       ctx.globalCompositeOperation = "source-over";
       ctx.strokeStyle = "white";
     } else {
-      // Erase: remove pixels (reveals black background)
+      // erasing by removing pixels (reveals black background)
       ctx.globalCompositeOperation = "destination-out";
-     // ctx.strokeStyle = "rgba(0,0,0,1)";
     }
 
     ctx.lineWidth = brushSize;
@@ -242,8 +245,7 @@ export function DrawCanvas({
   }
 
   /*
-  Describes the result of clicking on the canvas.
-  Draws a point where the user clicks and updates the last visited point on the canvas.
+  Describes the result of clicking on the canvas. Draws a point where the user clicks and updates the last visited point on the canvas.
 
   input:
   - e: the pointer event (any interaction with the mouse)
@@ -257,9 +259,7 @@ export function DrawCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // keep tracking the pointer if it goes outside the canvas
-    // so that the drawing doesn't get interrupted if the user 
-    // accidentally moves the mouse outside the canvas
+    // keep tracking the pointer if it goes outside the canvas so that the drawing doesn't get interrupted if the user accidentally moves the mouse outside the canvas
     canvas.setPointerCapture(e.pointerId);
 
     drawingRef.current = true;
@@ -277,7 +277,7 @@ export function DrawCanvas({
   - e: the pointer event (any interaction with the mouse)
 
   output:
-  - The function does not return anything, but modifies the canvas with users.
+  - The function does not return anything, but modifies the canvas with user mouse dragging movements.
   */
   function onPointerMove(
     e: React.PointerEvent<HTMLCanvasElement>
@@ -294,6 +294,7 @@ export function DrawCanvas({
   /*
   Stops the drawing action.
 
+  input:
   - e: the pointer event (any interaction with the mouse)
 
   output:
@@ -306,12 +307,9 @@ export function DrawCanvas({
     lastPosRef.current = null;
 
     const canvas = canvasRef.current;
-    if (canvas) {
-      try {
-        canvas.releasePointerCapture(e.pointerId);
-      } catch {
-      }
-    }
+    if (!canvas) return;
+
+    canvas.releasePointerCapture(e.pointerId);
   }
 
   /*
@@ -319,7 +317,7 @@ export function DrawCanvas({
 
   output:
   - Does not return anything, but modifies the canvas by clearing it.
-   */
+  */
   function clearCanvas() {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -333,6 +331,7 @@ export function DrawCanvas({
     ctx.restore();
   }
 
+  // Canvas and buttons div
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, height: "100%" }}>
       <div
@@ -345,6 +344,7 @@ export function DrawCanvas({
           background: "black",
         }}
       >
+        {/* Where we create the canvas and set internal interactions based on mouse events */}
         <canvas
           ref={canvasRef}
           onPointerDown={onPointerDown}
@@ -356,12 +356,13 @@ export function DrawCanvas({
             width: "100%",
             height: "100%",
             display: "block",
-            touchAction: "none", // important for touch drawing
-            cursor: mode === "erase" ? "crosshair" : "crosshair",
+            touchAction: "none",
+            cursor: mode === "draw" ? 'url("/paintbrush.svg") 0 32, auto' : 'url("/eraser.svg") 8 32, auto',
           }}
         />
       </div>
 
+      {/* Where we create the buttons and click interactions to change modes on canvas */}
       <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
         <button
           onClick={() => setMode("draw")}
@@ -409,8 +410,21 @@ export function DrawCanvas({
   );
 }
 
+// type created to keep track of dataset selection
 export type DatasetKey = "mnist" | "fashion-mnist";
 
+/*
+Creates a button for dataset selection, so that users can decide what dataset to train the model on
+
+input:
+- label: the identifier of the dataset
+- imageSrc: path to dataset representing image
+- selected: a boolean to indicate whether the dataset is selected or not
+- onClick: callback function for on-click updates
+
+output:
+- a stylized and interactive button with the dataset name and representative image 
+*/
 export function DatasetTile({
   label,
   imageSrc,
@@ -433,14 +447,12 @@ export function DatasetTile({
         borderRadius: 14,
         overflow: "hidden",
         cursor: "pointer",
-        border: selected
-          ? "2px solid #cd5ffc"
-          : "1px solid rgba(255,255,255,0.12)",
+        border: selected? "2px solid #cd5ffc" : "1px solid rgba(255,255,255,0.12)",
         padding: 0,
         background: "black",
       }}
     >
-      {/* Image */}
+      {/* Dataset representative image */}
       <img
         src={imageSrc}
         alt={label}
@@ -449,23 +461,21 @@ export function DatasetTile({
           height: "100%",
           objectFit: "cover",
           objectPosition: "center",
-          filter: selected ? "brightness(0.85)" : "brightness(0.65)",
+          filter: selected ? "brightness(0.95)" : "brightness(0.55)",
           transition: "0.2s ease",
         }}
       />
 
-      {/* Dark overlay for readability */}
+      {/* Dark overlay on image for readability and to facilitate visualizing which dataset is currently clicked*/}
       <div
         style={{
           position: "absolute",
           inset: 0,
-          background: selected
-            ? "rgba(0,0,0,0.35)"
-            : "rgba(0,0,0,0.5)",
+          background: selected? "rgba(0,0,0,0.5)" : "rgba(0,0,0,0.8)",
         }}
       />
 
-      {/* Centered label */}
+      {/* Centered dataset label */}
       <div
         style={{
           position: "absolute",
@@ -474,11 +484,9 @@ export function DatasetTile({
           alignItems: "center",
           justifyContent: "center",
           color: "white",
-          fontWeight: 700,
-          fontSize: 14,
-          letterSpacing: 0.5,
-          textAlign: "center",
-          padding: 10,
+          fontWeight: 800,
+          fontSize: 18,
+          letterSpacing: 0.2,
         }}
       >
         {label}
