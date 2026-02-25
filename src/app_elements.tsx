@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+
 // @ts-ignore
 import { startTraining } from "./model/nn.js";
-//import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
+// Type for slider specifications
 export type SliderSpec = {
   key: string;
   label: string;
@@ -12,14 +13,29 @@ export type SliderSpec = {
   value: number;
 };
 
-export function SliderRow({ items, onChange }: { items: SliderSpec[]; onChange: (key: string, value: number) => void; }) {
+/*
+Creates a single slider div
+
+input:
+- items: Array of SlierSpec type 
+- onChange: A callback function that dictates what happens when the slider is moved
+
+output:
+- div with the slider
+*/
+export function SliderRow({
+  items,
+  onChange
+}: {
+  items: SliderSpec[];
+  onChange: (key: string, value: number) => void;
+}) {
   return (
     <div
       style={{
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
         gap: 50,
-        //width: "98%",
         flex: 1,
         padding: "12px 16px",
         background: "rgba(255,255,255,0.04)",
@@ -49,16 +65,28 @@ export function SliderRow({ items, onChange }: { items: SliderSpec[]; onChange: 
   );
 }
 
+/*
+Creates the square panel div, the basic div for all our visualization components
+
+input:
+- title: the title of the square panel 
+- subtitle: the subtitle of the square panel
+- children: the div (single child) we are going to have inside the panel
+- height: the height of the square panel
+
+output:
+- div with a square panel element
+*/
 export function SquarePanel({
   title,
   subtitle,
   children,
   height = 220,
 }: {
-  title?: string;
-  subtitle?: string;
-  children?: React.ReactNode;
-  height?: number;
+  title: string;
+  subtitle: string;
+  children: React.ReactNode;
+  height: number;
 }) {
   return (
     <div
@@ -88,42 +116,40 @@ export function SquarePanel({
       <div
         style={{
           width: "100%",
+          height: height,
           aspectRatio: "1 / 1",
-          height,
-          maxHeight: height,
           borderRadius: 14,
           border: "1px solid rgba(255,255,255,0.08)",
           background:
             "linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))",
-          position: "relative",
-          overflow: "hidden",
+          position: "relative"
         }}
       >
-        <div
+        <div 
           style={{
             position: "absolute",
             inset: 0,
-            backgroundImage:
-              "linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
-            opacity: 0.25,
-            pointerEvents: "none",
-          }}
-        />
-        <div style={{ position: "absolute", inset: 0, padding: 12 }}>{children}</div>
+            padding: 12
+          }}>
+          {children}
+        </div>
       </div>
     </div>
   );
 }
 
+//
 export type ToolMode = "draw" | "erase";
 
+/*
+
+*/
 export function DrawCanvas({
   size = 240,
   brushSize = 18,
 }: {
-  size?: number;
-  brushSize?: number;
+  size: number;
+  brushSize: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);

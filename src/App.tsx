@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+
 // @ts-ignore
 import { startTraining } from "./model/nn.js";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+
 import * as AppElements from "./app_elements.tsx";
 
 export default function App() {
@@ -198,7 +200,7 @@ export default function App() {
           {/* Right column: UMAP big square */}
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <AppElements.SquarePanel title="Latent Space Projection" subtitle="Projection of the test-set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings." height={400}>
-              
+              <div>Minoxca</div>
             </AppElements.SquarePanel>
             {/* Loss graphs */}
             <div style={{
