@@ -142,7 +142,15 @@ export function SquarePanel({
 export type ToolMode = "draw" | "erase";
 
 /*
+Creates the div that contains the canvas for drawing the input image,
+as well as the buttons for switching between draw and erase mode, and clearing the canvas
 
+input:
+- size: the size of the canvas (width and height)
+- brushsize: the size of the brush used for drawing and erasing
+
+output:
+- div with a drawing canvas and buttons for controlling the drawing mode
 */
 export function DrawCanvas({
   size = 240,
@@ -157,6 +165,7 @@ export function DrawCanvas({
 
   const [mode, setMode] = useState<ToolMode>("draw");
 
+  // A function that initializes the canvas when the component is first rendered
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -175,8 +184,17 @@ export function DrawCanvas({
 
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-  }, [size]);
+  }, []);
 
+  /*
+  Converts pointer event (mouse) coordinates to canvas coordinates. 
+
+  input:
+  - e: the pointer event (any interaction with the mouse)
+
+  output:
+  - an object containing the x and y coordinates on the canvas corresponding to the pointer event
+  */
   function getCanvasPoint(e: PointerEvent) {
     const canvas = canvasRef.current!;
     const rect = canvas.getBoundingClientRect();
@@ -187,7 +205,20 @@ export function DrawCanvas({
     return { x, y };
   }
 
-  function strokeLine(from: { x: number; y: number }, to: { x: number; y: number }) {
+  /*
+  Draws a line on the canvas from one point to another.
+
+  input:
+  - from: an object containing the x and y coordinates of the starting point of the line
+  - to: an object containing the x and y coordinates of the ending point of the line
+
+  output:
+  - The function does not return anything, but modifies the canvas by drawing the line
+  */
+  function strokeLine(
+    from: { x: number; y: number }, 
+    to: { x: number; y: number }
+  ) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -199,7 +230,7 @@ export function DrawCanvas({
     } else {
       // Erase: remove pixels (reveals black background)
       ctx.globalCompositeOperation = "destination-out";
-      ctx.strokeStyle = "rgba(0,0,0,1)";
+     // ctx.strokeStyle = "rgba(0,0,0,1)";
     }
 
     ctx.lineWidth = brushSize;
@@ -210,10 +241,25 @@ export function DrawCanvas({
     ctx.stroke();
   }
 
-  function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+  /*
+  Describes the result of clicking on the canvas.
+  Draws a point where the user clicks and updates the last visited point on the canvas.
+
+  input:
+  - e: the pointer event (any interaction with the mouse)
+
+  output:
+  - The function does not return anything, but modifies the canvas by drawing a point where the user clicks.
+  */   
+  function onPointerDown(
+    e: React.PointerEvent<HTMLCanvasElement>
+  ) {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    // keep tracking the pointer if it goes outside the canvas
+    // so that the drawing doesn't get interrupted if the user 
+    // accidentally moves the mouse outside the canvas
     canvas.setPointerCapture(e.pointerId);
 
     drawingRef.current = true;
@@ -223,7 +269,19 @@ export function DrawCanvas({
     strokeLine(p, p);
   }
 
-  function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+  /*
+  Describes the behavior of dragging the mouse on the canvas when clicked.
+  Draws a line from the last position to the current position of the pointer.
+
+  input:
+  - e: the pointer event (any interaction with the mouse)
+
+  output:
+  - The function does not return anything, but modifies the canvas with users.
+  */
+  function onPointerMove(
+    e: React.PointerEvent<HTMLCanvasElement>
+  ) {
     if (!drawingRef.current) return;
     const last = lastPosRef.current;
     if (!last) return;
@@ -233,7 +291,17 @@ export function DrawCanvas({
     lastPosRef.current = p;
   }
 
-  function stopDrawing(e: React.PointerEvent<HTMLCanvasElement>) {
+  /*
+  Stops the drawing action.
+
+  - e: the pointer event (any interaction with the mouse)
+
+  output:
+  - Does not return anything, but stops canvas modification.
+  */
+  function stopDrawing(
+    e: React.PointerEvent<HTMLCanvasElement>
+  ) {
     drawingRef.current = false;
     lastPosRef.current = null;
 
@@ -246,6 +314,12 @@ export function DrawCanvas({
     }
   }
 
+  /*
+  Clears the canvas by filling it with a black rectangle.
+
+  output:
+  - Does not return anything, but modifies the canvas by clearing it.
+   */
   function clearCanvas() {
     const canvas = canvasRef.current;
     if (!canvas) return;
