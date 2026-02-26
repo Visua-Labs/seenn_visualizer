@@ -153,7 +153,7 @@ export default function App() {
           {/* Middle column: layer subcolumns */}
           <div
             style={{
-              background: "rgba(255,255,255,0.02)",
+              background: "rgba(255,255,255,0.035)",
               border: "1px solid rgba(255,255,255,0.06)",
               borderRadius: 16,
               padding: 12,
@@ -180,8 +180,8 @@ export default function App() {
                 alignItems: "start",
               }}
             >
-              <AppElements.ActivationGrid title="Conv Layer 1" count={32} columns={4} />
-              <AppElements.ActivationGrid title="Conv Layer 2" count={16} columns={4} />
+              <AppElements.ActivationGrid title="Conv Layer 1" count={31} columns={4} />
+              <AppElements.ActivationGrid title="Conv Layer 2" count={15} columns={4} />
 
               <div
                 style={{
@@ -191,8 +191,8 @@ export default function App() {
                   alignItems: "flex-start",
                 }}
               >
-                <AppElements.FCGrid title="FC Layer 1" neuronCount={64} />
-                <AppElements.FCGrid title="FC Layer 2" neuronCount={10} rowsPerColumn={10} />
+                <AppElements.FCGrid title="FC Layer 1" values={Array.from({ length: 64 }, () => 1/64)} count={64} />
+                <AppElements.FCGrid title="FC Layer 2" values={Array.from({ length: 10 }, () => 1/10)} count={10} rowsPerColumn={10} />
               </div>
             </div>
           </div>

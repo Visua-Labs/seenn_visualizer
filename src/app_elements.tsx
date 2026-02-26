@@ -46,8 +46,8 @@ export function SliderRow({
       {items.map((s) => (
         <div key={s.key} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, paddingLeft: 3 }}>
-            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 16 }}>{s.label}</span>
-            <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 16 }}>{s.value}</span>
+            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 16, fontWeight: 400 }}>{s.label}</span>
+            <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 16, fontWeight: 400 }}>{s.value}</span>
           </div>
 
           <input
@@ -120,8 +120,7 @@ export function SquarePanel({
           aspectRatio: "1 / 1",
           borderRadius: 14,
           border: "1px solid rgba(255,255,255,0.08)",
-          background:
-            "linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))",
+          background: "linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))",
           position: "relative"
         }}
       >
@@ -156,8 +155,8 @@ export function DrawCanvas({
   size = 240,
   brushSize = 18,
 }: {
-  size: number;
-  brushSize: number;
+  size?: number;
+  brushSize?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
@@ -495,6 +494,17 @@ export function DatasetTile({
   );
 }
 
+/*
+Creates the activation map grid for convolutional layer interpretability
+
+input:
+- title: the identifier of the layer
+- count: the number of filters within that layer
+- columns: the number of columns of the grid
+
+output:
+- a div containing the activation map grid for a single convolutional layer 
+*/
 export function ActivationGrid({
   title,
   count = 24,
@@ -504,8 +514,6 @@ export function ActivationGrid({
   count?: number;
   columns?: number;
 }) {
-  const rows = Math.ceil(count / columns);
-
   return (
     <div
       style={{
@@ -533,8 +541,9 @@ export function ActivationGrid({
           padding: 5
         }}
       >
-        {Array.from({ length: rows * columns }).map((_, i) => {
-          const active = i < count;
+        {/* Inline function to create grid of elements. Eevery element has a special square for it with a label indicating the filter number. */}
+        {Array.from({ length: count }).map((_, i) => {
+          // const active = i < count;
           return (
             <div
               key={i}
@@ -543,12 +552,9 @@ export function ActivationGrid({
                 aspectRatio: "1 / 1",
                 borderRadius: 8,
                 border: "1px solid rgba(255,255,255,0.10)",
-                background: active
-                  ? "rgba(255,255,255,0.05)"
-                  : "rgba(255,255,255,0.02)",
-                opacity: active ? 1 : 0.25,
+                background: "rgba(255,255,255,0.05)",
               }}
-              title={active ? `Filter ${i + 1}` : ""}
+              title={`Filter ${i + 1}`}
             />
           );
         })}
@@ -557,33 +563,30 @@ export function ActivationGrid({
   );
 }
 
-export function clamp01(x: number) {
-  return Math.max(0, Math.min(1, x));
-}
+/*
+Creates the fully-connected layer grid, designed for interpretability only when the user draws an input
 
+input:
+- title: the identifier of the layer
+- values: an array of activation values to determine the intesity of the color for each neuron
+- count: the number of neurons within that layer
+- rowsPerColumn: the maximum number rows we can have on a column for the layer
+
+output:
+- a div containing the fully-connected layer activation grid used for interpretability of a single input drawn by the user
+*/
 export function FCGrid({
   title,
-  neuronCount,
   values,
+  count = 64,
   rowsPerColumn = 32,
-  cellSize = 12,
-  columnGap = 8,
-  rowGap = 2,
 }: {
   title: string;
-  neuronCount: number;
-  values?: number[];
+  values: number[];
+  count?: number;
   rowsPerColumn?: number;
-  cellSize?: number;
-  columnGap?: number;
-  rowGap?: number;
 }) {
-  const cols = Math.ceil(neuronCount / rowsPerColumn);
-
-  const displayValues =
-    values && values.length >= neuronCount
-      ? values.slice(0, neuronCount)
-      : Array.from({ length: neuronCount }, () => 0.15);
+  const cols = Math.ceil(count / rowsPerColumn);
 
   return (
     <div
@@ -592,14 +595,12 @@ export function FCGrid({
         border: "1px solid rgba(255,255,255,0.08)",
         borderRadius: 14,
         padding: 10,
-        width: "fit-content",
-        maxWidth: "100%",
       }}
     >
       <div
         style={{
           color: "rgba(255,255,255,0.9)",
-          fontSize: 12,
+          fontSize: 16,
           fontWeight: 600,
           marginBottom: 8,
           whiteSpace: "nowrap",
@@ -611,18 +612,19 @@ export function FCGrid({
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
-          gridAutoRows: `${cellSize}px`,
-          columnGap,
-          rowGap,
+          gridTemplateColumns: `repeat(${cols}, 12px)`,
+          gridAutoRows: '12px',
+          columnGap: 8,
+          rowGap: 3,
           padding: 6,
           justifyContent: "center"
         }}
       >
-        {displayValues.map((v, i) => {
-          const a = clamp01(v);
-          const shade = Math.round(a * 255);
-          const bg = `rgb(${shade},${shade},${shade})`;
+        {/* Inline function to create grid of elements. Every element has a special square for it with a label indicating the neuron number and the activation intensity of that neuron. */}
+        {values.map((v, i) => {
+          // const shade = Math.round(v * 255);
+          // const bg = `rgb(${shade},${shade},${shade})`;
+          const bg = `rgba(255,255,255,${v+0.02})`;
 
           const col = Math.floor(i / rowsPerColumn);
           const row = i % rowsPerColumn;
@@ -633,12 +635,12 @@ export function FCGrid({
               style={{
                 gridColumn: col + 1,
                 gridRow: row + 1,
-                width: cellSize,
-                height: cellSize,
+                width: 12,
+                height: 12,
                 background: bg,
                 borderRadius: 1,
               }}
-              title={`Neuron ${i + 1}: ${a.toFixed(3)}`}
+              title={`Neuron ${i + 1}: ${v.toFixed(3)}`}
             />
           );
         })}
