@@ -410,7 +410,7 @@ export function DrawCanvas({
 }
 
 // type created to keep track of dataset selection
-export type DatasetKey = "mnist" | "fashion-mnist";
+export type DatasetKey = "mnist" | "fashion-mnist" | "cifar-10" | "imagenet";
 
 /*
 Creates a button for dataset selection, so that users can decide what dataset to train the model on
@@ -470,7 +470,7 @@ export function DatasetTile({
         style={{
           position: "absolute",
           inset: 0,
-          background: selected? "rgba(0,0,0,0.5)" : "rgba(0,0,0,0.8)",
+          background: selected? "rgba(0,0,0,0.5)" : "rgba(0,0,0,0.7)",
         }}
       />
 
@@ -579,7 +579,7 @@ export function FCGrid({
   title,
   values,
   count = 64,
-  rowsPerColumn = 32,
+  rowsPerColumn = 16,
 }: {
   title: string;
   values: number[];
@@ -622,8 +622,6 @@ export function FCGrid({
       >
         {/* Inline function to create grid of elements. Every element has a special square for it with a label indicating the neuron number and the activation intensity of that neuron. */}
         {values.map((v, i) => {
-          // const shade = Math.round(v * 255);
-          // const bg = `rgb(${shade},${shade},${shade})`;
           const bg = `rgba(255,255,255,${v+0.02})`;
 
           const col = Math.floor(i / rowsPerColumn);
