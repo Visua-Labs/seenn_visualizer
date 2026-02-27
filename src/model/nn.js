@@ -18,8 +18,48 @@ function createConvModel() {
   model.add(tf.layers.dense({units: 10, activation: 'softmax'}));
   return model;
 }
+// States that are monitored inside nn.js because the ones in app.tsx are not accessible 
+let resumeTraining = null;
+let isPaused = false;
+let trainingStopped = false;
 
-async function train(model, onBatchUpdate, onEpochUpdate) {
+/*
+Functions that update the monitored states from the app.tsx
+*/
+export function setStopped(value) {
+  trainingStopped = value;
+}
+
+export function setPaused(value) {
+  isPaused = value;
+}
+
+/* 
+A function that returns a promise that resolves when resolve() is called.
+Since resumeTraining is set to the resolve function of the promise, 
+calling resumeTraining() will resolve the promise as well
+*/
+export function waitForResume() {
+  return new Promise((resolve) => {
+    resumeTraining = resolve;
+  });
+}
+
+/* 
+A function that calls resumeTraining() if it is not null. This is true when
+waitForResume() has been called and training is paused. After calling resumeTraining(), 
+the promise in waitForResume() will resolve and the training process will continue.
+resumeTraining is then set to null to indicate that training is no longer paused.
+*/
+export function resume() {
+  if (resumeTraining) {
+    resumeTraining();
+    resumeTraining = null;
+  }
+}
+
+
+async function train(model, onBatchUpdate, onEpochUpdate, states) {
   console.log('Training model...'); 
   //ui.logStatus('Training model...');
   const optimizer = 'rmsprop';
@@ -52,13 +92,24 @@ async function train(model, onBatchUpdate, onEpochUpdate) {
     epochs: trainEpochs,
     callbacks: {
       onBatchEnd: async (batch, logs) => {
+        // Check if training has been stopped, meaning it was started but is not active
+        if (trainingStopped === true) {
+          model.stopTraining = true;
+          console.log('Training stopped.');
+          return;
+        }
+        // If training is inactive wait for a resume signal to continue
+        if (isPaused) {
+          await waitForResume();
+        }
+
         trainBatchCount++;
         console.log(
             `Training... (${(trainBatchCount / totalNumBatches * 100).toFixed(1)}%` +
             ` complete). To stop training, refresh or close page.`);
 
         if (onBatchUpdate && batch % 10 === 0) {
-          onBatchUpdate(trainBatchCount, logs.loss);
+          onBatchUpdate(trainBatchCount, logs.loss, logs.acc);
         }
         await tf.nextFrame();
       },
@@ -93,6 +144,10 @@ async function load() {
 
 // This is our main function. It loads the MNIST data, trains the model and plots the loss and accuracy values in the page as the training progresses.
 export async function startTraining(onBatchUpdate, onEpochUpdate) {
+  trainingStopped = false;
+  isPaused = false;
+  resumeTraining = null;
+
   await tf.ready();
   console.log(tf.getBackend())
   console.log('Loading MNIST data...');

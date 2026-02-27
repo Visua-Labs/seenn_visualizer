@@ -2,34 +2,87 @@ import { useState } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
 // @ts-ignore
-import { startTraining } from "./model/nn.js";
+import { startTraining, resume, setPaused, setStopped } from "./model/nn.js";
 
 import * as AppElements from "./app_elements.tsx";
 
 export default function App() {
   // Defining CNN training control and tracking state variables
-  const [training, setTraining] = useState(false);
+  const [trainingStarted, setTrainingStarted] = useState(false);
+  const [trainingActive, setTrainingActive] = useState(false);
+  const [trainingStopped, setTrainingStopped] = useState(false);
   const [trainLossData, setTrainLossData] = useState<{batch: number, loss: number}[]>([]);
   const [valLossData, setValLossData] = useState<{epoch: number, loss: number}[]>([]);
-  const [trainAccData, setTrainAccData] = useState<{batch: number, loss: number}[]>([]);
-  const [valAccData, setValAccData] = useState<{epoch: number, loss: number}[]>([]);
+  const [trainAccData, setTrainAccData] = useState<{batch: number, acc: number}[]>([]);
+  const [valAccData, setValAccData] = useState<{epoch: number, acc: number}[]>([]);
 
   // Assyncronous function to handle training when training button is clicked
   async function handleTrain() {
-    setTraining(true);
+    setTrainingStopped(false);
+    setTrainingStarted(true);
+    setTrainingActive(true);
+
     setTrainLossData([]);
     setValLossData([]);
+    setTrainAccData([]);
+    setValAccData([]);
 
     // Start training process and wait (within the function) until it finishes
     await startTraining(
-      (batch: number, loss: number) => {
+      (batch: number, loss: number, acc: number) => {
         setTrainLossData(prev => [...prev, { batch, loss }]);
+        setTrainAccData(prev => [...prev, { batch, acc }]);
       },
-      (epoch: number, loss: number) => {
+      (epoch: number, loss: number, acc: number) => {
         setValLossData(prev => [...prev, { epoch, loss }]);
+        setValAccData(prev => [...prev, { epoch, acc }]);
       }
     );
-    setTraining(false);
+    setTrainingStarted(false);
+    setTrainingActive(false);
+  };
+  
+  /*
+  The function that dictates what happens when training is paused.
+  Sets the training active state to false, paused state to true and signals the training process to pause through the nn module.
+  */
+  async function pauseTraining(){
+    setTrainingActive(false);
+    setPaused(true);
+  }
+
+  /*
+  The function that dictates what happens when training is resumed.
+  Sets the training active state to true, paused state to false and signals the training process to resume through the nn module.
+  */
+  async function resumeTraining(){
+    setTrainingActive(true);
+    setPaused(false);
+    resume();
+  }
+
+  /*
+  The function that handles toggling between play and pause states on play/pause button click.
+  */
+  const handlePlayPause = () => {
+    if (!trainingStarted) {
+      handleTrain();      // first press: start
+    } else if (trainingActive) {
+      pauseTraining();    // currently running: pause
+    } else {
+      resumeTraining();   // paused: resume
+    }
+  };
+
+  /*
+  The function that dictates what happens when training is stopped.
+  Sets the training stopped state to true, training active state to false and signals the training process to stop through the nn module.
+  */
+  async function stopTraining(){
+    setTrainingStopped(true);
+    setTrainingStarted(false);
+    setStopped(true);
+    resume();
   }
 
   // Defining the hyperparameter sliders
@@ -100,47 +153,81 @@ export default function App() {
               alignItems: "center"
             }}
           >
-            <button
-              // onClick={training? stopTraining : handleTrain }
-              onClick={handleTrain}
-              // disabled={training}
-              style={{
-                width: 50,
-                height: 50,
-                padding: "10px 24px",
-                // background: training ? "rgba(205,95,252,0.6)" : "#cd5ffc",
-                background: "#cd5ffc",
-                color: "white",
-                border: "none",
-                borderRadius: 15,
-                fontSize: 30,
-                position: "relative",
+            <div 
+              style ={{
+                display: "flex",
+                flexDirection: "row", 
+                gap: 10
               }}
             >
-              <span style={{
-                position: "absolute",
-                inset: 26,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 18,
-                lineHeight: 1,
-              }}>
-              {training ? "\u00A0▌▌" : "▶︎"}
-              </span>
-            </button>
+              <button
+                onClick={handlePlayPause}
+                style={{
+                  width: 50,
+                  height: 50,
+                  padding: "10px 24px",
+                  background: "#cd5ffc",
+                  color: "white",
+                  border: "none",
+                  borderRadius: 15,
+                  fontSize: 30,
+                  position: "relative",
+                }}
+              >
+                <span style={{
+                  position: "absolute",
+                  inset: 26,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 18,
+                  lineHeight: 1,
+                }}>
+                {trainingActive ? "\u00A0▌▌" : "▶︎"}
+                </span>
+              </button>
+
+              {/* Restart button */}
+              <button
+                onClick={stopTraining}
+                style={{
+                  width: 50,
+                  height: 50,
+                  padding: "10px 24px",
+                  background: "#cd5ffc",
+                  color: "white",
+                  border: "none",
+                  borderRadius: 50,
+                  fontSize: 30,
+                  position: "relative",
+                }}
+              >
+                <span style={{
+                  position: "absolute",
+                  inset: 0,
+                  paddingLeft: "5px",
+                  display: "flex",
+                  alignItems: "start",
+                  justifyContent: "center",
+                  fontSize: 40,
+                  lineHeight: 1,
+                }}>
+                ⟳
+                </span>
+              </button>
+            </div>
             <span
               style={{
-                marginTop: 8,
-                fontSize: 12,
+                marginTop: 5,
+                fontSize: 16,
                 color: "#ffffff"
               }}
             >
-              # Epochs
+              Epoch {valLossData.length+1}
             </span>
           </div>
 
-          {/* Hyperparameters */}
+          {/* Hyperparameter sliders*/}
           <AppElements.SliderRow
             items={sliders}
             onChange={(key, newValue) => {
@@ -153,7 +240,7 @@ export default function App() {
           />
         </div>
 
-        {/* Main layout: 15 / 50 / 35 */}
+        {/* Main layout split in 15 / 45 / 40 */}
         <div
           style={{
             display: "grid",
@@ -162,7 +249,7 @@ export default function App() {
             alignItems: "start",
           }}
         >
-          {/* Left column (2 rows) */}
+          {/* Left column with dataset selection and custom input canvas */}
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <AppElements.SquarePanel title="Dataset" subtitle="Choose a dataset to train your CNN on." height={313}>
               <div
@@ -207,6 +294,7 @@ export default function App() {
             </AppElements.SquarePanel>
           </div>
 
+          {/* Activation panels stacked on top of each other */}
           <div
             style={{
               display: "flex",
@@ -214,7 +302,7 @@ export default function App() {
               gap: 17
             }}
           >
-            {/* Middle column: layer subcolumns */}
+            {/* Activation maps panel */}
             <div
               style={{
                 width: "97%",
@@ -222,19 +310,37 @@ export default function App() {
                 border: "1px solid rgba(255,255,255,0.06)",
                 borderRadius: 16,
                 padding: 12,
+                display: "flex",
+                flexDirection: "column",
+                gap: 15
               }}
             >
-              <div
+              <div 
                 style={{
-                  color: "rgba(255,255,255,0.85)",
-                  fontSize: 18,
-                  fontWeight: 700,
-                  marginBottom: 10,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2
                 }}
               >
-                Activation Maps of Convolutional Layers
+                <div 
+                  style={{ 
+                    color: "rgba(255,255,255,0.9)", 
+                    fontSize: 18, 
+                    fontWeight: 600 
+                  }}
+                >
+                  Activation Maps of Convolutional Layers
+                </div>
+                <div 
+                  style={{ 
+                    color: "rgba(255,255,255,0.6)", 
+                    fontSize: 14 
+                  }}
+                >
+                  This panel shows a computed input that would result in the maximum activation of the convolutional filters. It provides an intuitive visualization of the features that each filter is looking for in an image. This panel is only active during training. The states of the activations are a result of interpolation between the different steps of the training. 
+                </div>
               </div>
-
+               
               <div
                 style={{
                   display: "grid",
@@ -250,26 +356,44 @@ export default function App() {
               </div>
             </div>
 
-            {/* Middle column: layer subcolumns */}
+            {/* Activations panel from the user input */}
             <div
               style={{
                 background: "rgba(255,255,255,0.035)",
                 border: "1px solid rgba(255,255,255,0.06)",
                 borderRadius: 16,
                 padding: 12,
+                display: "flex",
+                flexDirection: "column",
+                gap: 15
               }}
             >
-              <div
+              <div 
                 style={{
-                  color: "rgba(255,255,255,0.85)",
-                  fontSize: 18,
-                  fontWeight: 700,
-                  marginBottom: 10,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2
                 }}
               >
-                Activations on Custom Input
+                <div 
+                  style={{ 
+                    color: "rgba(255,255,255,0.9)", 
+                    fontSize: 18, 
+                    fontWeight: 600 
+                  }}
+                >
+                  Activations on Custom Input
+                </div>
+                <div 
+                  style={{ 
+                    color: "rgba(255,255,255,0.6)", 
+                    fontSize: 14 
+                  }}
+                >
+                  This panel shows the activations of the convolutional and fully connected layers when the user provided input is passed through the network. It is only active when there is a user input and will update in real time as the user draws on the canvas.
+                </div>
               </div>
-
+     
               <div
                 style={{
                   display: "grid",
@@ -357,7 +481,7 @@ export default function App() {
                   Accuracy Curves
                 </div>
                 <ResponsiveContainer width="100%" height={200}>
-                  <LineChart data={trainLossData}>
+                  <LineChart data={trainAccData}>
                     <XAxis
                       dataKey="batch"
                       label={{ value: "Batch", position: "insideBottom", offset: -2, fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
@@ -371,9 +495,9 @@ export default function App() {
                       contentStyle={{ background: "#1e2025", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8 }}
                       labelStyle={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}
                       labelFormatter={(val) => `Batch ${val}`}
-                      formatter={(val) => [typeof val === "number" ? val.toFixed(4) : "", "Loss"]}
+                      formatter={(val) => [typeof val === "number" ? val.toFixed(4) : "", "Accuracy"]}
                     />
-                    <Line type="monotone" dataKey="loss" stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
+                    <Line type="monotone" dataKey="acc" stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

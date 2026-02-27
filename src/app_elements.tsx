@@ -44,10 +44,36 @@ export function SliderRow({
       }}
     >
       {items.map((s) => (
-        <div key={s.key} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, paddingLeft: 3 }}>
-            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 16, fontWeight: 400 }}>{s.label}</span>
-            <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 16, fontWeight: 400 }}>{s.value}</span>
+        <div 
+          key={s.key} 
+          style={{ 
+            display: "flex", 
+            flexDirection: "column", 
+            gap: 8 
+          }}
+        >
+          <div 
+            style={{ 
+              display: "flex", 
+              justifyContent: "space-between", 
+              gap: 10, 
+              paddingLeft: 3 
+              }}
+            >
+            <span 
+              style={{ 
+                color: "rgba(255,255,255,0.85)", 
+                fontSize: 16, 
+                fontWeight: 400 
+              }}
+            >{s.label}</span>
+            <span 
+              style={{ 
+                color: "rgba(255,255,255,0.6)", 
+                fontSize: 16, 
+                fontWeight: 400 
+              }}
+            >{s.value}</span>
           </div>
 
           <input
@@ -57,7 +83,10 @@ export function SliderRow({
             step={s.step}
             value={s.value}
             onChange={(e) => onChange(s.key, Number(e.target.value))}
-            style={{ width: "100%", accentColor: "#cd5ffc" }}
+            style={{ 
+              width: "100%", 
+              accentColor: "#cd5ffc" 
+            }}
           />
         </div>
       ))}
@@ -101,14 +130,33 @@ export function SquarePanel({
       }}
     >
       {(title || subtitle) && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <div 
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 2
+          }}
+        >
           {title && (
-            <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 18, fontWeight: 600 }}>
+            <div 
+              style={{ 
+                color: "rgba(255,255,255,0.9)", 
+                fontSize: 18, 
+                fontWeight: 600 
+              }}
+            >
               {title}
             </div>
           )}
           {subtitle && (
-            <div style={{ color: "rgba(255,255,255,0.6)", fontSize: 14 }}>{subtitle}</div>
+            <div 
+              style={{ 
+                color: "rgba(255,255,255,0.6)", 
+                fontSize: 14 
+              }}
+            >
+              {subtitle}
+            </div>
           )}
         </div>
       )}
@@ -129,7 +177,8 @@ export function SquarePanel({
             position: "absolute",
             inset: 0,
             padding: 12
-          }}>
+          }}
+        >
           {children}
         </div>
       </div>
@@ -362,7 +411,15 @@ export function DrawCanvas({
       </div>
 
       {/* Where we create the buttons and click interactions to change modes on canvas */}
-      <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
+      <div 
+        style={{ 
+          display: "flex", 
+          gap: 8, 
+          alignItems: "center", 
+          justifyContent: "center", 
+          flexWrap: "wrap" 
+        }}
+      >
         <button
           onClick={() => setMode("draw")}
           style={{
@@ -527,7 +584,13 @@ export function ActivationGrid({
         minWidth: 200,
       }}
     >
-      <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 16, fontWeight: 600 }}>
+      <div 
+        style={{ 
+          color: "rgba(255,255,255,0.9)", 
+          fontSize: 16, 
+          fontWeight: 600 
+        }}
+      >
         {title}
       </div>
 
