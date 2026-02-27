@@ -7,14 +7,20 @@ import { startTraining } from "./model/nn.js";
 import * as AppElements from "./app_elements.tsx";
 
 export default function App() {
+  // Defining CNN training control and tracking state variables
   const [training, setTraining] = useState(false);
   const [trainLossData, setTrainLossData] = useState<{batch: number, loss: number}[]>([]);
   const [valLossData, setValLossData] = useState<{epoch: number, loss: number}[]>([]);
+  const [trainAccData, setTrainAccData] = useState<{batch: number, loss: number}[]>([]);
+  const [valAccData, setValAccData] = useState<{epoch: number, loss: number}[]>([]);
 
+  // Assyncronous function to handle training when training button is clicked
   async function handleTrain() {
     setTraining(true);
     setTrainLossData([]);
     setValLossData([]);
+
+    // Start training process and wait (within the function) until it finishes
     await startTraining(
       (batch: number, loss: number) => {
         setTrainLossData(prev => [...prev, { batch, loss }]);
@@ -26,6 +32,7 @@ export default function App() {
     setTraining(false);
   }
 
+  // Defining the hyperparameter sliders
   const [sliders, setSliders] = useState<AppElements.SliderSpec[]>(
     [
       { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
@@ -35,18 +42,18 @@ export default function App() {
       { key: "filters2", label: "Conv. 2 Number of Filters", min: 8, max: 32, step: 4, value: 16 },
     ],
   );
-  // const filters1 = sliders.find(s => s.key === "filters1")!.value;
-  // const filters2 = sliders.find(s => s.key === "filters2")!.value;
 
+  // Defining dataset selection state variable
   const [dataset, setDataset] = useState<AppElements.DatasetKey>("mnist");
+
+  // Effectily building the app interfaces and interactions
   return (
     <div
       style={{
         minHeight: "100vh",
         background: "#111317",
         color: "white",
-        fontFamily:
-          'ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"',
+        fontFamily: 'ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"',
       }}
     >
       <div
@@ -59,42 +66,80 @@ export default function App() {
         }}
       >
         {/* Title */}
-        <div style={{ textAlign: "center", marginTop: 6 }}>
-          <div style={{ fontSize: 50, fontWeight: 800, letterSpacing: 0.5 }}>
+        <div
+          style={{
+            textAlign: "center",
+            marginTop: 6
+          }}
+        >
+          <div
+            style={{
+              fontSize: 50,
+              fontWeight: 800,
+              letterSpacing: 0.5
+            }}
+          >
             CNN Visualizer
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          {/* Train button */}
-          <button
-            onClick={handleTrain}
-            disabled={training}
+
+        {/* Control row */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            flexWrap: "wrap"
+          }}
+        >
+          {/* Training button and epoch count */}
+          <div
             style={{
-              width: 44,
-              height: 44,
-              padding: "10px 24px",
-              background: training ? "rgba(205,95,252,0.4)" : "#cd5ffc",
-              color: "white",
-              border: "none",
-              borderRadius: 15,
-              fontSize: 30,
-              cursor: training ? "not-allowed" : "pointer",
-              flexShrink: 0, 
-              position: "relative",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center"
             }}
           >
-            <span style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 18,
-              lineHeight: 1,
-            }}>
-            {training ? "⏸︎" : "▶︎"}
+            <button
+              // onClick={training? stopTraining : handleTrain }
+              onClick={handleTrain}
+              // disabled={training}
+              style={{
+                width: 50,
+                height: 50,
+                padding: "10px 24px",
+                // background: training ? "rgba(205,95,252,0.6)" : "#cd5ffc",
+                background: "#cd5ffc",
+                color: "white",
+                border: "none",
+                borderRadius: 15,
+                fontSize: 30,
+                position: "relative",
+              }}
+            >
+              <span style={{
+                position: "absolute",
+                inset: 26,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 18,
+                lineHeight: 1,
+              }}>
+              {training ? "\u00A0▌▌" : "▶︎"}
+              </span>
+            </button>
+            <span
+              style={{
+                marginTop: 8,
+                fontSize: 12,
+                color: "#ffffff"
+              }}
+            >
+              # Epochs
             </span>
-          </button>
+          </div>
+
           {/* Hyperparameters */}
           <AppElements.SliderRow
             items={sliders}
