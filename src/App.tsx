@@ -76,11 +76,15 @@ export default function App() {
 
   /*
   The function that dictates what happens when training is stopped.
-  Sets the training stopped state to true, training active state to false and signals the training process to stop through the nn module.
+  Sets the training stopped state to true, training active state to false and signals the training process to stop through the nn module. It also resets all the training and validation data to empty arrays to clear the graphs.
   */
   async function stopTraining(){
     setTrainingStopped(true);
     setTrainingStarted(false);
+    setTrainLossData([]);
+    setValLossData([]);
+    setTrainAccData([]);
+    setValAccData([]);
     setStopped(true);
     resume();
   }
