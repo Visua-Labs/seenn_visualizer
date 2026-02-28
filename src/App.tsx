@@ -27,24 +27,37 @@ export default function App() {
     setTrainAccData([]);
     setValAccData([]);
 
+    // Getting slider values
+    const getSlider = (key: string, fallback: number) =>
+      sliders.find(s => s.key === key)?.value ?? fallback;
+
+    const kernelSize = getSlider("kernel", 3);
+    const conv1Filters = getSlider("filters1", 32);
+    const conv2Filters = getSlider("filters2", 16);
+    const rgb = dataset === "cifar-10" || dataset === "imagenet";
+
+
     // Start training process and wait (within the function) until it finishes
-    await startTraining(
-      (batch: number, loss: number, acc: number) => {
+    await startTraining({
+      onBatchUpdate: (batch: number, loss: number, acc: number) => {
         setTrainLossData(prev => [...prev, { batch, loss }]);
         setTrainAccData(prev => [...prev, { batch, acc }]);
       },
-      (epoch: number, loss: number, acc: number) => {
+      onEpochUpdate: (epoch: number, loss: number, acc: number) => {
         setValLossData(prev => [...prev, { epoch, loss }]);
         setValAccData(prev => [...prev, { epoch, acc }]);
-      }
-    );
+      },
+      rgb,
+      kernelSize,
+      conv1Filters,
+      conv2Filters
+    });
     setTrainingStarted(false);
     setTrainingActive(false);
   };
   
   /*
-  The function that dictates what happens when training is paused.
-  Sets the training active state to false, paused state to true and signals the training process to pause through the nn module.
+  Dictates what happens when training is paused. Sets the training active state to false, paused state to true and signals the training process to pause through the nn module
   */
   async function pauseTraining(){
     setTrainingActive(false);
@@ -52,8 +65,7 @@ export default function App() {
   }
 
   /*
-  The function that dictates what happens when training is resumed.
-  Sets the training active state to true, paused state to false and signals the training process to resume through the nn module.
+  Dictates what happens when training is resumed. Sets the training active state to true, paused state to false and signals the training process to resume through the nn module
   */
   async function resumeTraining(){
     setTrainingActive(true);
@@ -62,7 +74,7 @@ export default function App() {
   }
 
   /*
-  The function that handles toggling between play and pause states on play/pause button click.
+  The function that handles toggling between play and pause states on play/pause button click
   */
   const handlePlayPause = () => {
     if (!trainingStarted) {
@@ -75,8 +87,7 @@ export default function App() {
   };
 
   /*
-  The function that dictates what happens when training is stopped.
-  Sets the training stopped state to true, training active state to false and signals the training process to stop through the nn module. It also resets all the training and validation data to empty arrays to clear the graphs.
+  Dictates what happens when training is stopped. Sets the training stopped state to true, training active state to false and signals the training process to stop through the nn module. It also resets all the training and validation data to empty arrays to clear the graphs
   */
   async function stopTraining(){
     setTrainingStopped(true);
@@ -95,7 +106,7 @@ export default function App() {
       { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
       { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 1 },
       { key: "kernel", label: "Kernel Size", min: 2, max: 7, step: 1, value: 3 },
-      { key: "filters1", label: "Conv. 1 Number of Filters", min: 8, max: 32, step: 8, value: 16 },
+      { key: "filters1", label: "Conv. 1 Number of Filters", min: 8, max: 32, step: 8, value: 32 },
       { key: "filters2", label: "Conv. 2 Number of Filters", min: 8, max: 32, step: 4, value: 16 },
     ],
   );
@@ -341,7 +352,7 @@ export default function App() {
                     fontSize: 14 
                   }}
                 >
-                  This panel shows a computed input that would result in the maximum activation of the convolutional filters. It provides an intuitive visualization of the features that each filter is looking for in an image. This panel is only active during training. The states of the activations are a result of interpolation between the different steps of the training. 
+                  This panel shows a computed input that would result in the maximum activation of the convolutional filters. It provides an intuitive visualization of the features that each filter is looking for in an image. This panel is only active during training and the states of the activations are a result of continous interpolation between the different steps of the training. 
                 </div>
               </div>
                
@@ -426,7 +437,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right column: UMAP big square */}
+          {/* Training curves and test set projections */}
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{
               display: "flex", 
@@ -434,6 +445,7 @@ export default function App() {
               width: "100%",
               justifyContent: "space-between"
             }}>
+
               {/* Loss graphs */}
               <div style={{
                 background: "rgba(255,255,255,0.035)",
@@ -470,7 +482,7 @@ export default function App() {
                 </ResponsiveContainer>
               </div>
 
-              {/* Loss graphs */}
+              {/* Accuracy graphs */}
               <div style={{
                 background: "rgba(255,255,255,0.035)",
                 border: "1px solid rgba(255,255,255,0.08)",

@@ -2,42 +2,77 @@ import * as tf from '@tensorflow/tfjs';
 
 import {IMAGE_H, IMAGE_W, MnistData} from './data';
 
-function createConvModel() {
+/*
+Creating the convolutional model
+
+input:
+  - rgb: a boolean that indicates if the input images are going to be RGB or grayscale
+  - kernelSize: the size of kernels used throughout the convolutional layers
+  - conv1Filters: the number of filters forthe first convolutional layer
+  - conv2Filters: the number of filters forthe second convolutional layer
+
+output:
+  - The tensorflow CNN model
+*/
+function createConvModel({
+  rgb = false,
+  kernelSize = 3,
+  conv1Filters = 32,
+  conv2Filters = 16
+} = {}) {
   const model = tf.sequential();
   model.add(tf.layers.conv2d({
-    inputShape: [IMAGE_H, IMAGE_W, 1],
-    kernelSize: 3,
-    filters: 16,
+    inputShape: [IMAGE_H, IMAGE_W, rgb? 3 : 1],
+    kernelSize: kernelSize,
+    filters: conv1Filters,
     activation: 'relu'
   }));
-  model.add(tf.layers.maxPooling2d({poolSize: 2, strides: 2}));
-  model.add(tf.layers.conv2d({kernelSize: 3, filters: 32, activation: 'relu'}));
-  model.add(tf.layers.maxPooling2d({poolSize: 2, strides: 2}));
+  model.add(tf.layers.maxPooling2d({
+    poolSize: 2,
+    strides: 2
+  }));
+  model.add(tf.layers.conv2d({
+    kernelSize: kernelSize,
+    filters: conv2Filters,
+    activation: 'relu'
+  }));
+  model.add(tf.layers.maxPooling2d({
+    poolSize: 2,
+    strides: 2
+  }));
   model.add(tf.layers.flatten({}));
-  model.add(tf.layers.dense({units: 64, activation: 'relu'}));
-  model.add(tf.layers.dense({units: 10, activation: 'softmax'}));
+  model.add(tf.layers.dense({
+    units: 64,
+    activation: 'relu'
+  }));
+  model.add(tf.layers.dense({
+    units: 10,
+    activation: 'softmax'
+  }));
   return model;
 }
-// States that are monitored inside nn.js because the ones in app.tsx are not accessible 
+
+// Monitoring training resume/pause/stop states
 let resumeTraining = null;
 let isPaused = false;
 let trainingStopped = false;
 
 /*
-Functions that update the monitored states from the app.tsx
+Updates the stop state for the app
 */
 export function setStopped(value) {
   trainingStopped = value;
 }
 
+/*
+Updates the pause state for the app
+*/
 export function setPaused(value) {
   isPaused = value;
 }
 
 /* 
-A function that returns a promise that resolves when resolve() is called.
-Since resumeTraining is set to the resolve function of the promise, 
-calling resumeTraining() will resolve the promise as well
+Returns a promise that resolves when resumeTraining is called
 */
 export function waitForResume() {
   return new Promise((resolve) => {
@@ -46,10 +81,7 @@ export function waitForResume() {
 }
 
 /* 
-A function that calls resumeTraining() if it is not null. This is true when
-waitForResume() has been called and training is paused. After calling resumeTraining(), 
-the promise in waitForResume() will resolve and the training process will continue.
-resumeTraining is then set to null to indicate that training is no longer paused.
+Resolves the promise to continue training if resumeTraining is not null
 */
 export function resume() {
   if (resumeTraining) {
@@ -58,10 +90,24 @@ export function resume() {
   }
 }
 
+/*
+Training the model
 
-async function train(model, onBatchUpdate, onEpochUpdate, states) {
-  console.log('Training model...'); 
-  //ui.logStatus('Training model...');
+input:
+- model: the model we are going to train
+- onBatchUpdate: callback function to update logs/plots for training loss and accuracy every certain amount of batches
+- onEpochUpdate: callback function to update logs/plots for validation loss and accuracy every epoch
+
+output:
+- There's no output, the model is just trained
+*/
+async function train({
+  data,
+  model,
+  onBatchUpdate,
+  onEpochUpdate,
+}) {
+  // Configuring model's optimization strategy and which values to track
   const optimizer = 'rmsprop';
   model.compile({
     optimizer,
@@ -69,94 +115,114 @@ async function train(model, onBatchUpdate, onEpochUpdate, states) {
     metrics: ['accuracy'],
   });
 
-  const batchSize = 320;
-  const validationSplit = 0.15;
-  const trainEpochs = 10;
-  // We'll keep a buffer of loss and accuracy values over time.
-  let trainBatchCount = 0;
-
+  // Getting train and test data
   const trainData = data.getTrainData();
   const testData = data.getTestData();
 
-  const totalNumBatches =
-      Math.ceil(trainData.xs.shape[0] * (1 - validationSplit) / batchSize) *
-      trainEpochs;
+  // Data parameters for training
+  const batchSize = 320;
+  const validationSplit = 0.15;
+  const trainEpochs = 10;
 
-  // During the long-running fit() call for model training, we include
-  // callbacks, so that we can plot the loss and accuracy values in the page
-  // as the training progresses.
+  const totalNumBatches = Math.ceil(trainData.xs.shape[0] * (1 - validationSplit) / batchSize) * trainEpochs;
+
+  // During the long-running fit call, we include callbacks so that we can track loss and accuracy values and plot them interactively
   let valAcc;
+  let trainBatchCount = 0;
   await model.fit(trainData.xs, trainData.labels, {
     batchSize,
     validationSplit,
     epochs: trainEpochs,
     callbacks: {
+      // Computations at the end of a batch
       onBatchEnd: async (batch, logs) => {
-        // Check if training has been stopped, meaning it was started but is not active
+        // Stopping model training if it has been stopped in the interface
         if (trainingStopped === true) {
           model.stopTraining = true;
-          console.log('Training stopped.');
           return;
         }
-        // If training is inactive wait for a resume signal to continue
+
+        // Pausing training if it has been paused in the interface
         if (isPaused) {
           await waitForResume();
         }
 
+        // Accumulating batches through epochs and updating interface logs/plots if a certain amount of batches has been processed
         trainBatchCount++;
-        console.log(
-            `Training... (${(trainBatchCount / totalNumBatches * 100).toFixed(1)}%` +
-            ` complete). To stop training, refresh or close page.`);
-
-        if (onBatchUpdate && batch % 10 === 0) {
+        if (onBatchUpdate && batch % 20 === 0) {
           onBatchUpdate(trainBatchCount, logs.loss, logs.acc);
         }
         await tf.nextFrame();
       },
-      onEpochEnd: async (epoch, logs) => {
-        valAcc = logs.val_acc;
-        console.log(`Epoch ${epoch + 1} complete. Validation loss: ${logs.val_loss}. Validation accuracy: ${valAcc}`);
 
+      // Computations at the end of an epoch
+      onEpochEnd: async (epoch, logs) => {
+        // Updating interface logs/plots at the end of an epoch
         if (onEpochUpdate) {
-          onEpochUpdate(epoch+1, logs.val_loss);
+          onEpochUpdate(epoch+1, logs.val_loss, logs.val_acc);
         }
         await tf.nextFrame();
       }
     }
   });
 
+  // Test set evaluation and projection
   const testResult = model.evaluate(testData.xs, testData.labels);
   const testAccPercent = testResult[1].dataSync()[0] * 100;
   const finalValAccPercent = valAcc * 100;
 
 }
 
-function createModel() {
-  const model = createConvModel();
-  return model;
-}
+/*
+Loads the MNIST data, trains the model and plots the loss and accuracy values in the page as training progresses
 
-let data;
-async function load() {
-  data = new MnistData();
-  await data.load();
-}
+input:
+- onBatchUpdate: callback function to update logs/plots for training loss and accuracy every certain amount of batches
+- onEpochUpdate: callback function to update logs/plots for validation loss and accuracy every epoch 
+- rgb: a boolean that indicates if the input images are going to be RGB or grayscale
+- kernelSize: the size of kernels used throughout the convolutional layers
+- conv1Filters: the number of filters forthe first convolutional layer
+- conv2Filters: the number of filters forthe second convolutional layer
 
-// This is our main function. It loads the MNIST data, trains the model and plots the loss and accuracy values in the page as the training progresses.
-export async function startTraining(onBatchUpdate, onEpochUpdate) {
+output:
+- It doesn't have an output, just initializes variables and starts training
+*/
+export async function startTraining({
+  onBatchUpdate, 
+  onEpochUpdate,
+  rgb,
+  kernelSize,
+  conv1Filters,
+  conv2Filters,
+}) {
+  // Initializing model training tracking variables
   trainingStopped = false;
   isPaused = false;
   resumeTraining = null;
 
+  // Getting tensorflow WebGL backend
   await tf.ready();
-  console.log(tf.getBackend())
-  console.log('Loading MNIST data...');
-  await load();
+  tf.getBackend("webgl")
+  
+  // Getting data
+  let data;
+  data = new MnistData();
+  await data.load();
 
-  console.log('Creating model...');
-  const model = createModel();
+  // Creating model
+  const model = createConvModel({
+    rgb,
+    kernelSize,
+    conv1Filters,
+    conv2Filters
+  });
   model.summary();
 
-  console.log('Starting model training...'); 
-  await train(model, onBatchUpdate, onEpochUpdate);
+  // Starting training
+  await train({
+    data,
+    model,
+    onBatchUpdate,
+    onEpochUpdate
+  });
 }
