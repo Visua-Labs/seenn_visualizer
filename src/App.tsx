@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 // @ts-ignore
 import { startTraining, resume, setPaused, setStopped } from "./model/nn.js";
@@ -12,10 +12,10 @@ export default function App() {
   const [trainingActive, setTrainingActive] = useState(false);
   const [trainingStopped, setTrainingStopped] = useState(false);
   const [trainLossData, setTrainLossData] = useState<{batch: number, loss: number}[]>([]);
-  const [valLossData, setValLossData] = useState<{epoch: number, loss: number}[]>([]);
+  const [valLossData, setValLossData] = useState<{batch: number, valLoss: number}[]>([]);
   const [trainAccData, setTrainAccData] = useState<{batch: number, acc: number}[]>([]);
-  const [valAccData, setValAccData] = useState<{epoch: number, acc: number}[]>([]);
-  
+  const [valAccData, setValAccData] = useState<{batch: number, valAcc: number}[]>([]);
+
   // Assyncronous function to handle training when training button is clicked
   async function handleTrain() {
     setTrainingStopped(false);
@@ -45,9 +45,9 @@ export default function App() {
         setTrainLossData(prev => [...prev, { batch, loss }]);
         setTrainAccData(prev => [...prev, { batch, acc }]);
       },
-      (epoch: number, loss: number, acc: number) => {
-        setValLossData(prev => [...prev, { epoch, loss }]);
-        setValAccData(prev => [...prev, { epoch, acc }]);
+      (batch: number, valLoss: number, valAcc: number) => {
+        setValLossData(prev => [...prev, { batch, valLoss }]);
+        setValAccData(prev => [...prev, { batch, valAcc }]);
       },
       rgb,
       stride,
@@ -466,9 +466,11 @@ export default function App() {
                   Loss Curves
                 </div>
                 <ResponsiveContainer width="100%" height={200}>
-                  <LineChart data={trainLossData}>
+                  <LineChart>
                     <XAxis
                       dataKey="batch"
+                      type="number"
+                      domain={[0, trainLossData[trainLossData.length - 1]?.batch ?? 'auto']}
                       label={{ value: "Batch", position: "insideBottom", offset: -2, fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
                       tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10 }}
                     />
@@ -480,10 +482,19 @@ export default function App() {
                       contentStyle={{ background: "#1e2025", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8 }}
                       labelStyle={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}
                       labelFormatter={(val) => `Batch ${val}`}
-                      formatter={(val) => [typeof val === "number" ? val.toFixed(4) : "", "Loss"]}
+                      formatter={(val, name) => [typeof val === "number" ? val.toFixed(4) : "", name === "loss" ? "Loss" : "Val Loss"]}
                     />
-                    <Line type="monotone" dataKey="loss" stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
-                    <Line type="monotone" dataKey="acc" data={valLossData} stroke="#893aaa" dot={false} strokeWidth={1.5} />
+                    <Legend />
+                      <Line type="monotone" dataKey="loss" data={trainLossData} stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
+                      <Line
+                        type="monotone"
+                        dataKey="valAcc"
+                        data={valAccData}
+                        stroke="#ae0bac"
+                        strokeWidth={1.5}
+                        dot={{ r: 3, fill: "#f1e1f8", strokeWidth: 1 }}   // large invisible hit area
+                        activeDot={{ r: 5, fill: "#f1e1f8" }}
+                      />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -503,24 +514,35 @@ export default function App() {
                   Accuracy Curves
                 </div>
                 <ResponsiveContainer width="100%" height={200}>
-                  <LineChart data={trainAccData}>
+                  <LineChart>
                     <XAxis
                       dataKey="batch"
+                      type="number"
+                      domain={[0, trainAccData[trainAccData.length - 1]?.batch ?? 'auto']}
                       label={{ value: "Batch", position: "insideBottom", offset: -2, fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
                       tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10 }}
                     />
                     <YAxis
-                      label={{ value: "Loss", angle: -90, position: "insideLeft", fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
+                      label={{ value: "Accuracy", angle: -90, position: "insideLeft", fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
                       tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10 }}
                     />
                     <Tooltip
                       contentStyle={{ background: "#1e2025", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8 }}
                       labelStyle={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}
                       labelFormatter={(val) => `Batch ${val}`}
-                      formatter={(val) => [typeof val === "number" ? val.toFixed(4) : "", "Accuracy"]}
+                      formatter={(val, name) => [typeof val === "number" ? val.toFixed(4) : "", name === "acc" ? "Accuracy" : "Val Accuracy"]}
                     />
-                    <Line type="monotone" dataKey="acc" stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
-                    <Line type="monotone" dataKey="acc" data={valAccData} stroke="#893aaa" dot={false} strokeWidth={1.5} />
+                    <Legend />
+                    <Line type="monotone" dataKey="acc" data={trainAccData} stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
+                    <Line
+                        type="monotone"
+                        dataKey="valAcc"
+                        data={valAccData}
+                        stroke="#ae0bac"
+                        strokeWidth={1.5}
+                        dot={{ r: 3, fill: "#f1e1f8", strokeWidth: 1 }}   // large invisible hit area
+                        activeDot={{ r: 5, fill: "#f1e1f8" }}
+                      />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

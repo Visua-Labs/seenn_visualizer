@@ -172,6 +172,7 @@ async function train(
       onEpochEnd: async (epoch, logs) => {
         // Updating interface logs/plots at the end of an epoch
         if (onEpochUpdate) {
+          console.log( 'batch is ', trainBatchCount, ' and val loss is ', logs.val_loss, ' and val acc is ', logs.val_acc);
           onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc);
         }
         await tf.nextFrame();
