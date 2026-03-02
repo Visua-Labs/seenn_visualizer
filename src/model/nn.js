@@ -7,6 +7,8 @@ Creating the convolutional model
 
 input:
   - rgb: a boolean that indicates if the input images are going to be RGB or grayscale
+  - stride: stride for convolutional pass over the image
+  - padding: how much same-zero-padding to apply to image before convolution pass
   - kernelSize: the size of kernels used throughout the convolutional layers
   - conv1Filters: the number of filters forthe first convolutional layer
   - conv2Filters: the number of filters forthe second convolutional layer
@@ -14,27 +16,37 @@ input:
 output:
   - The tensorflow CNN model
 */
-function createConvModel({
+function createConvModel(
   rgb = false,
+  stride = 1,
+  padding = 0,
   kernelSize = 3,
   conv1Filters = 32,
-  conv2Filters = 16
-} = {}) {
+  conv2Filters = 16,
+) {
   const model = tf.sequential();
-  model.add(tf.layers.conv2d({
+  model.add(tf.layers.zeroPadding2d({
     inputShape: [IMAGE_H, IMAGE_W, rgb? 3 : 1],
+    padding: padding
+  }))
+  model.add(tf.layers.conv2d({
     kernelSize: kernelSize,
     filters: conv1Filters,
-    activation: 'relu'
+    activation: 'relu',
+    strides: stride,
   }));
   model.add(tf.layers.maxPooling2d({
     poolSize: 2,
     strides: 2
   }));
+  model.add(tf.layers.zeroPadding2d({
+    padding: padding
+  }))
   model.add(tf.layers.conv2d({
     kernelSize: kernelSize,
     filters: conv2Filters,
-    activation: 'relu'
+    activation: 'relu',
+    strides: stride
   }));
   model.add(tf.layers.maxPooling2d({
     poolSize: 2,
@@ -94,6 +106,7 @@ export function resume() {
 Training the model
 
 input:
+- data: the data we are using to train the model
 - model: the model we are going to train
 - onBatchUpdate: callback function to update logs/plots for training loss and accuracy every certain amount of batches
 - onEpochUpdate: callback function to update logs/plots for validation loss and accuracy every epoch
@@ -101,12 +114,12 @@ input:
 output:
 - There's no output, the model is just trained
 */
-async function train({
+async function train(
   data,
   model,
   onBatchUpdate,
   onEpochUpdate,
-}) {
+) {
   // Configuring model's optimization strategy and which values to track
   const optimizer = 'rmsprop';
   model.compile({
@@ -159,7 +172,7 @@ async function train({
       onEpochEnd: async (epoch, logs) => {
         // Updating interface logs/plots at the end of an epoch
         if (onEpochUpdate) {
-          onEpochUpdate(epoch+1, logs.val_loss, logs.val_acc);
+          onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc);
         }
         await tf.nextFrame();
       }
@@ -180,6 +193,8 @@ input:
 - onBatchUpdate: callback function to update logs/plots for training loss and accuracy every certain amount of batches
 - onEpochUpdate: callback function to update logs/plots for validation loss and accuracy every epoch 
 - rgb: a boolean that indicates if the input images are going to be RGB or grayscale
+- stride: stride for the convolutional pass over the image
+- padding: how much same-zero-padding to apply to image before convolution pass
 - kernelSize: the size of kernels used throughout the convolutional layers
 - conv1Filters: the number of filters forthe first convolutional layer
 - conv2Filters: the number of filters forthe second convolutional layer
@@ -187,14 +202,16 @@ input:
 output:
 - It doesn't have an output, just initializes variables and starts training
 */
-export async function startTraining({
+export async function startTraining(
   onBatchUpdate, 
   onEpochUpdate,
   rgb,
+  stride,
+  padding,
   kernelSize,
   conv1Filters,
   conv2Filters,
-}) {
+) {
   // Initializing model training tracking variables
   trainingStopped = false;
   isPaused = false;
@@ -210,19 +227,21 @@ export async function startTraining({
   await data.load();
 
   // Creating model
-  const model = createConvModel({
+  const model = createConvModel(
     rgb,
+    stride,
+    padding,
     kernelSize,
     conv1Filters,
-    conv2Filters
-  });
+    conv2Filters,
+  );
   model.summary();
 
   // Starting training
-  await train({
+  await train(
     data,
     model,
     onBatchUpdate,
     onEpochUpdate
-  });
+  );
 }

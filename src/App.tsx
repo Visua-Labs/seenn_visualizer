@@ -15,7 +15,7 @@ export default function App() {
   const [valLossData, setValLossData] = useState<{epoch: number, loss: number}[]>([]);
   const [trainAccData, setTrainAccData] = useState<{batch: number, acc: number}[]>([]);
   const [valAccData, setValAccData] = useState<{epoch: number, acc: number}[]>([]);
-
+  
   // Assyncronous function to handle training when training button is clicked
   async function handleTrain() {
     setTrainingStopped(false);
@@ -31,6 +31,8 @@ export default function App() {
     const getSlider = (key: string, fallback: number) =>
       sliders.find(s => s.key === key)?.value ?? fallback;
 
+    const stride = getSlider("stride", 1);
+    const padding = getSlider("padding", 0);
     const kernelSize = getSlider("kernel", 3);
     const conv1Filters = getSlider("filters1", 32);
     const conv2Filters = getSlider("filters2", 16);
@@ -38,20 +40,22 @@ export default function App() {
 
 
     // Start training process and wait (within the function) until it finishes
-    await startTraining({
-      onBatchUpdate: (batch: number, loss: number, acc: number) => {
+    await startTraining(
+      (batch: number, loss: number, acc: number) => {
         setTrainLossData(prev => [...prev, { batch, loss }]);
         setTrainAccData(prev => [...prev, { batch, acc }]);
       },
-      onEpochUpdate: (epoch: number, loss: number, acc: number) => {
+      (epoch: number, loss: number, acc: number) => {
         setValLossData(prev => [...prev, { epoch, loss }]);
         setValAccData(prev => [...prev, { epoch, acc }]);
       },
       rgb,
+      stride,
+      padding,
       kernelSize,
       conv1Filters,
-      conv2Filters
-    });
+      conv2Filters,
+    );
     setTrainingStarted(false);
     setTrainingActive(false);
   };
@@ -266,7 +270,8 @@ export default function App() {
         >
           {/* Left column with dataset selection and custom input canvas */}
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <AppElements.SquarePanel title="Dataset" subtitle="Choose a dataset to train your CNN on." height={313}>
+            <AppElements.SquarePanel title="Dataset" subtitle={
+    <AppElements.InfoButton text="Choose a dataset to train your CNN on." />} height={313}>
               <div
                 style={{
                   display: "grid",
@@ -478,6 +483,7 @@ export default function App() {
                       formatter={(val) => [typeof val === "number" ? val.toFixed(4) : "", "Loss"]}
                     />
                     <Line type="monotone" dataKey="loss" stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
+                    <Line type="monotone" dataKey="acc" data={valLossData} stroke="#893aaa" dot={false} strokeWidth={1.5} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -514,6 +520,7 @@ export default function App() {
                       formatter={(val) => [typeof val === "number" ? val.toFixed(4) : "", "Accuracy"]}
                     />
                     <Line type="monotone" dataKey="acc" stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
+                    <Line type="monotone" dataKey="acc" data={valAccData} stroke="#893aaa" dot={false} strokeWidth={1.5} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

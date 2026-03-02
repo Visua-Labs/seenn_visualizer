@@ -113,7 +113,7 @@ export function SquarePanel({
   height = 220,
 }: {
   title: string;
-  subtitle: string;
+  subtitle: React.ReactNode;
   children: React.ReactNode;
   height: number;
 }) {
@@ -705,6 +705,82 @@ export function FCGrid({
             />
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/*
+Creates a hoverable info-button
+
+input:
+- text: the text that will be shown when the user hovers over the info-button
+
+output:
+- a div with an hoverable info-button
+*/
+export function InfoButton({
+  text,
+}: {
+  text: string;
+}) {
+  const [hovered, setHovered] = useState(false);
+
+  return (
+    <div
+      style={{
+        position: "relative",
+        display: "inline-block",
+      }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      {/* Info icon */}
+      <div
+        style={{
+          width: 18,
+          height: 18,
+          borderRadius: "50%",
+          background: "rgba(255,255,255,0.15)",
+          color: "white",
+          fontSize: 12,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          cursor: "help",
+          userSelect: "none",
+        }}
+      >
+        ⓘ
+      </div>
+
+      {/* Tooltip */}
+      <div
+        style={{
+          position: "absolute",
+          top: 26,
+          left: "50%",
+          transform: "translateX(-50%)",
+          width: 260,
+
+          background: "#1e2025",
+          color: "rgba(255,255,255,0.9)",
+          fontSize: 13,
+          padding: "10px 12px",
+          borderRadius: 8,
+
+          border: "1px solid rgba(255,255,255,0.08)",
+          boxShadow: "0 6px 20px rgba(0,0,0,0.4)",
+
+          opacity: hovered ? 1 : 0,
+          pointerEvents: hovered ? "auto" : "none",
+          transition: "opacity 0.15s ease",
+
+          zIndex: 1000,
+          whiteSpace: "normal",
+        }}
+      >
+        {text}
       </div>
     </div>
   );
