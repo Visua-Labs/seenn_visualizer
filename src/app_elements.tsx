@@ -133,8 +133,9 @@ export function SquarePanel({
         <div 
           style={{
             display: "flex",
-            flexDirection: "column",
-            gap: 2
+            flexDirection: "row",
+            gap: 10,
+            alignItems: "center"
           }}
         >
           {title && (
@@ -724,7 +725,23 @@ export function InfoButton({
 }: {
   text: string;
 }) {
+  // State tracking for hovering effect and tooltip positioning
   const [hovered, setHovered] = useState(false);
+  
+  const [placeLeft, setPlaceLeft] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  
+  // When hovered is changes, it decides if tooltip is going to be positioned to the right or to the left based on available space
+  useEffect(() => {
+    if (!hovered || !wrapperRef.current) return;
+
+    const rect = wrapperRef.current.getBoundingClientRect();
+    const spaceRight = window.innerWidth - rect.right;
+    const max_width = 400;
+    const left = 20;
+
+    setPlaceLeft(spaceRight < max_width + left);
+  }, [hovered]);
 
   return (
     <div
@@ -732,8 +749,6 @@ export function InfoButton({
         position: "relative",
         display: "inline-block",
       }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
     >
       {/* Info icon */}
       <div
@@ -743,41 +758,40 @@ export function InfoButton({
           borderRadius: "50%",
           background: "rgba(255,255,255,0.15)",
           color: "white",
-          fontSize: 12,
+          fontSize: 14,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           cursor: "help",
           userSelect: "none",
+          paddingTop: 1
         }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
       >
-        ⓘ
+        i
       </div>
 
       {/* Tooltip */}
       <div
         style={{
           position: "absolute",
-          top: 26,
-          left: "50%",
-          transform: "translateX(-50%)",
-          width: 260,
-
+          left: placeLeft ? "auto" : 20,
+          right: placeLeft ? 20 : "auto",
+          top: -10,
+          width: "max-content",
+          maxWidth: 400,
           background: "#1e2025",
           color: "rgba(255,255,255,0.9)",
-          fontSize: 13,
+          fontSize: 14,
           padding: "10px 12px",
           borderRadius: 8,
-
           border: "1px solid rgba(255,255,255,0.08)",
           boxShadow: "0 6px 20px rgba(0,0,0,0.4)",
-
           opacity: hovered ? 1 : 0,
-          pointerEvents: hovered ? "auto" : "none",
           transition: "opacity 0.15s ease",
-
-          zIndex: 1000,
-          whiteSpace: "normal",
+          zIndex: 1,
+          userSelect: hovered ? "text" : "none",
         }}
       >
         {text}

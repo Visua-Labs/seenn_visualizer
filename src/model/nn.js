@@ -162,7 +162,7 @@ async function train(
 
         // Accumulating batches through epochs and updating interface logs/plots if a certain amount of batches has been processed
         trainBatchCount++;
-        if (onBatchUpdate && batch % 20 === 0) {
+        if (onBatchUpdate && batch % 15 === 0) {
           onBatchUpdate(trainBatchCount, logs.loss, logs.acc);
         }
         await tf.nextFrame();

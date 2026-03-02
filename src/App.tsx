@@ -108,10 +108,10 @@ export default function App() {
   const [sliders, setSliders] = useState<AppElements.SliderSpec[]>(
     [
       { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
-      { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 1 },
+      { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 0 },
       { key: "kernel", label: "Kernel Size", min: 2, max: 7, step: 1, value: 3 },
-      { key: "filters1", label: "Conv. 1 Number of Filters", min: 8, max: 32, step: 8, value: 32 },
-      { key: "filters2", label: "Conv. 2 Number of Filters", min: 8, max: 32, step: 4, value: 16 },
+      { key: "filters1", label: "Filters in Conv 1", min: 8, max: 32, step: 8, value: 16 },
+      { key: "filters2", label: "Filters in Conv 2", min: 8, max: 32, step: 4, value: 8 },
     ],
   );
 
@@ -223,7 +223,7 @@ export default function App() {
               >
                 <span style={{
                   position: "absolute",
-                  inset: 0,
+                  inset: 5,
                   paddingLeft: "5px",
                   display: "flex",
                   alignItems: "start",
@@ -270,8 +270,7 @@ export default function App() {
         >
           {/* Left column with dataset selection and custom input canvas */}
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <AppElements.SquarePanel title="Dataset" subtitle={
-    <AppElements.InfoButton text="Choose a dataset to train your CNN on." />} height={313}>
+            <AppElements.SquarePanel title="Dataset" subtitle={<AppElements.InfoButton text="Choose a dataset to train your CNN on" />} height={313}>
               <div
                 style={{
                   display: "grid",
@@ -309,7 +308,7 @@ export default function App() {
               </div>
             </AppElements.SquarePanel>
 
-            <AppElements.SquarePanel title="Custom Input" subtitle="Draw your own input and see where it lands on the embedding space." height={287}>
+            <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} height={287}>
               <AppElements.DrawCanvas size={240} brushSize={18} />
             </AppElements.SquarePanel>
           </div>
@@ -338,8 +337,9 @@ export default function App() {
               <div 
                 style={{
                   display: "flex",
-                  flexDirection: "column",
-                  gap: 2
+                  flexDirection: "row",
+                  gap: 10,
+                  alignItems: "center"
                 }}
               >
                 <div 
@@ -351,14 +351,7 @@ export default function App() {
                 >
                   Activation Maps of Convolutional Layers
                 </div>
-                <div 
-                  style={{ 
-                    color: "rgba(255,255,255,0.6)", 
-                    fontSize: 14 
-                  }}
-                >
-                  This panel shows a computed input that would result in the maximum activation of the convolutional filters. It provides an intuitive visualization of the features that each filter is looking for in an image. This panel is only active during training and the states of the activations are a result of continous interpolation between the different steps of the training. 
-                </div>
+                <AppElements.InfoButton text="This panel shows a computed input that would result in the maximum activation of the convolutional filters. It provides an intuitive visualization of the features that each filter is looking for in an image. This panel is only active during training and the states of the activations are a result of continous interpolation between the different steps of the training"/>
               </div>
                
               <div
@@ -391,8 +384,9 @@ export default function App() {
               <div 
                 style={{
                   display: "flex",
-                  flexDirection: "column",
-                  gap: 2
+                  flexDirection: "row",
+                  gap: 10,
+                  alignItems: "center"
                 }}
               >
                 <div 
@@ -404,14 +398,7 @@ export default function App() {
                 >
                   Activations on Custom Input
                 </div>
-                <div 
-                  style={{ 
-                    color: "rgba(255,255,255,0.6)", 
-                    fontSize: 14 
-                  }}
-                >
-                  This panel shows the activations of the convolutional and fully connected layers when the user provided input is passed through the network. It is only active when there is a user input and will update in real time as the user draws on the canvas.
-                </div>
+                <AppElements.InfoButton text="This panel shows the activations of the convolutional and fully connected layers when the user provided input is passed through the network. It is only active when there is a user input and will update in real time as the user draws on the canvas"/>
               </div>
      
               <div
@@ -443,112 +430,248 @@ export default function App() {
           </div>
 
           {/* Training curves and test set projections */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{
+          <div
+            style={{ 
               display: "flex", 
-              flexDirection: "row",
-              width: "100%",
-              justifyContent: "space-between"
-            }}>
+              flexDirection: "column", 
+              gap: 16 
+            }}
+          >
+            <div 
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                width: "100%",
+                justifyContent: "space-between"
+              }}
+            >
 
               {/* Loss graphs */}
-              <div style={{
-                background: "rgba(255,255,255,0.035)",
-                border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: 16,
-                padding: 12,
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-                width: "45%"
-              }}>
-                <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 14, fontWeight: 600 }}>
+              <div 
+                style={{
+                  background: "rgba(255,255,255,0.035)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                  borderRadius: 16,
+                  padding: 12,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                  width: "40%"
+                }}
+              >
+                <div 
+                  style={{
+                    color: "rgba(255,255,255,0.9)", 
+                    fontSize: 14, 
+                    fontWeight: 600 
+                  }}
+                >
                   Loss Curves
                 </div>
-                <ResponsiveContainer width="100%" height={200}>
+                <ResponsiveContainer width="100%" height={220}>
                   <LineChart>
                     <XAxis
                       dataKey="batch"
                       type="number"
-                      domain={[0, trainLossData[trainLossData.length - 1]?.batch ?? 'auto']}
-                      label={{ value: "Batch", position: "insideBottom", offset: -2, fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
-                      tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10 }}
+                      domain={
+                        [0, trainLossData[trainLossData.length - 1]?.batch ?? 'auto']
+                      }
+                      label={{
+                        value: "Batch",
+                        fill: "rgba(255,255,255,0.5)",
+                        fontSize: 14,
+                        position: "insideBottom",
+                        offset: -2
+                      }}
+                      tick={{
+                        fill: "rgba(255,255,255,0.5)",
+                        fontSize: 11
+                      }}
+
                     />
                     <YAxis
-                      label={{ value: "Loss", angle: -90, position: "insideLeft", fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
-                      tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10 }}
+                      label={{ 
+                        value: "Loss",
+                        angle: -90,
+                        fill: "rgba(255,255,255,0.5)",
+                        fontSize: 14,
+                        dx: -2
+                      }}
+                      tick={{
+                        fill: "rgba(255,255,255,0.5)", 
+                        fontSize: 11
+                      }}
                     />
                     <Tooltip
-                      contentStyle={{ background: "#1e2025", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8 }}
-                      labelStyle={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}
-                      labelFormatter={(val) => `Batch ${val}`}
-                      formatter={(val, name) => [typeof val === "number" ? val.toFixed(4) : "", name === "loss" ? "Loss" : "Val Loss"]}
+                      contentStyle={{
+                        background: "#1e2025",
+                        border: "1px solid rgba(255,255,255,0.1)",
+                        borderRadius: 8
+                      }}
+                      labelStyle={{
+                        color: "rgba(255,255,255,0.6)",
+                        fontSize: 12
+                      }}
+                      labelFormatter={
+                        (val) => `Batch ${val}`
+                      }
+                      formatter={
+                        (val, name) => [typeof val === "number" ? val.toFixed(3) : "", name === "Training" ? "Loss" : "Val Loss"]
+                      }
                     />
-                    <Legend />
-                      <Line type="monotone" dataKey="loss" data={trainLossData} stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
-                      <Line
-                        type="monotone"
-                        dataKey="valAcc"
-                        data={valAccData}
-                        stroke="#ae0bac"
-                        strokeWidth={1.5}
-                        dot={{ r: 3, fill: "#f1e1f8", strokeWidth: 1 }}   // large invisible hit area
-                        activeDot={{ r: 5, fill: "#f1e1f8" }}
-                      />
+                    {trainLossData.length > 1 && (
+                      <Line type="monotone" dataKey="loss" data={trainLossData} stroke="#cd5ffc" dot={false} strokeWidth={1.5} name="Training"/>
+                    )}
+                    <Line type="monotone" dataKey="valLoss" data={valLossData} stroke="#eabaff" strokeWidth={2.0} dot={{r: 4, fill: "#eabaff"}} name="Validation" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
 
               {/* Accuracy graphs */}
-              <div style={{
-                background: "rgba(255,255,255,0.035)",
-                border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: 16,
-                padding: 12,
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-                width: "45%"
-              }}>
-                <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 14, fontWeight: 600 }}>
+              <div 
+                style={{
+                  background: "rgba(255,255,255,0.035)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                  borderRadius: 16,
+                  padding: 12,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                  width: "40%"
+                }}
+              >
+                <div 
+                  style={{ 
+                    color: "rgba(255,255,255,0.9)", 
+                    fontSize: 14, 
+                    fontWeight: 600 
+                  }}
+                >
                   Accuracy Curves
                 </div>
-                <ResponsiveContainer width="100%" height={200}>
+                <ResponsiveContainer width="100%" height={220}>
                   <LineChart>
                     <XAxis
                       dataKey="batch"
                       type="number"
-                      domain={[0, trainAccData[trainAccData.length - 1]?.batch ?? 'auto']}
-                      label={{ value: "Batch", position: "insideBottom", offset: -2, fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
-                      tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10 }}
+                      domain={
+                        [0, trainAccData[trainAccData.length - 1]?.batch ?? 'auto']
+                      }
+                      label={{ 
+                        value: "Batch", 
+                        fill: "rgba(255,255,255,0.5)", 
+                        fontSize: 14,
+                        position: "insideBottom",
+                        offset: -2
+                      }}
+                      tick={{
+                        fill: "rgba(255,255,255,0.5)",
+                        fontSize: 11
+                      }}
                     />
                     <YAxis
-                      label={{ value: "Accuracy", angle: -90, position: "insideLeft", fill: "rgba(255,255,255,0.5)", fontSize: 11 }}
-                      tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10 }}
+                      label={{
+                        value: "Accuracy",
+                        angle: -90,
+                        fill: "rgba(255,255,255,0.5)",
+                        fontSize: 14,
+                        dx: -2
+                      }}
+                      tick={{
+                        fill: "rgba(255,255,255,0.5)",
+                        fontSize: 11
+                      }}
                     />
                     <Tooltip
-                      contentStyle={{ background: "#1e2025", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8 }}
-                      labelStyle={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}
-                      labelFormatter={(val) => `Batch ${val}`}
-                      formatter={(val, name) => [typeof val === "number" ? val.toFixed(4) : "", name === "acc" ? "Accuracy" : "Val Accuracy"]}
+                      contentStyle={{
+                        background: "#1e2025",
+                        border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8
+                      }}
+                      labelStyle={{ 
+                        color: "rgba(255,255,255,0.6)",
+                        fontSize: 12 
+                      }}
+                      labelFormatter={
+                        (val) => `Batch ${val}`
+                      }
+                      formatter={
+                        (val, name) => [typeof val === "number" ? val.toFixed(3) : "", name === "Training" ? "Accuracy" : "Val Accuracy"]
+                      }
                     />
-                    <Legend />
-                    <Line type="monotone" dataKey="acc" data={trainAccData} stroke="#cd5ffc" dot={false} strokeWidth={1.5} />
-                    <Line
-                        type="monotone"
-                        dataKey="valAcc"
-                        data={valAccData}
-                        stroke="#ae0bac"
-                        strokeWidth={1.5}
-                        dot={{ r: 3, fill: "#f1e1f8", strokeWidth: 1 }}   // large invisible hit area
-                        activeDot={{ r: 5, fill: "#f1e1f8" }}
-                      />
+                    {trainAccData.length > 1 && (
+                      <Line type="monotone" dataKey="acc" data={trainAccData} stroke="#cd5ffc" dot={false} strokeWidth={1.5} name="Training"/>
+                    )}
+                    <Line type="monotone" dataKey="valAcc" data={valAccData} stroke="#eabaff" strokeWidth={2.0} dot={{r: 4, fill: "#eabaff"}} name="Validation" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
+
+              {/* Shared legend*/}
+              <div
+                style={{
+                  width: "8%",
+                  alignSelf: "center",
+                  background: "rgba(255,255,255,0.035)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                  borderRadius: 16,
+                  padding: "10px 12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "center",
+                  gap: 10,
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex", 
+                    alignItems: "center", 
+                    gap: 8
+                  }}
+                >
+                  <span
+                    style={{ 
+                      width: 16, 
+                      height: 8, 
+                      background: "#cd5ffc", 
+                      display: "inline-block", 
+                      borderRadius: 2 
+                    }} 
+                  />
+                  <span 
+                    style={{ 
+                      color: "rgba(255,255,255,0.85)", 
+                      fontSize: 13 
+                    }}
+                  >Train</span>
+                </div>
+
+                <div
+                  style={{ 
+                    display: "flex", 
+                    alignItems: "center", 
+                    gap: 8 
+                  }}
+                >
+                  <span 
+                    style={{
+                      width: 16,
+                      height: 8,
+                      background: "#eabaff", 
+                      display: "inline-block", 
+                      borderRadius: 2 
+                    }} 
+                  />
+                  <span 
+                    style={{
+                      color: "rgba(255,255,255,0.85)",
+                      fontSize: 13
+                    }}
+                  >Val.</span>
+                </div>
+              </div>
             </div>
 
-            <AppElements.SquarePanel title="Latent Space Projection" subtitle="Projection of the test-set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings." height={410}>
+            <AppElements.SquarePanel title="Latent Space Projection" subtitle={<AppElements.InfoButton text="Projection of the test set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings"/>} height={410}>
               <div>Minoxca</div>
             </AppElements.SquarePanel>
           </div>
