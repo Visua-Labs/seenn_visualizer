@@ -17,6 +17,7 @@ export type SliderSpec = {
 Creates a single slider div
 
 input:
+- training: a boolean that determines whether the sliders are locked or not
 - items: Array of SlierSpec type 
 - onChange: A callback function that dictates what happens when the slider is moved
 
@@ -24,9 +25,11 @@ output:
 - div with the slider
 */
 export function SliderRow({
+  training,
   items,
-  onChange
+  onChange,
 }: {
+  training: boolean
   items: SliderSpec[];
   onChange: (key: string, value: number) => void;
 }) {
@@ -87,6 +90,7 @@ export function SliderRow({
               width: "100%", 
               accentColor: "#cd5ffc" 
             }}
+            disabled={!training}
           />
         </div>
       ))}
@@ -467,6 +471,122 @@ export function DrawCanvas({
   );
 }
 
+/*
+Creates the div that contains a non-interactable and empty canvas so that users cannot interact with it when training is active
+
+input:
+- size: the size of the canvas (width and height)
+
+output:
+- div with a non-interactable empty canvas
+*/
+export function EmptyCanvas({
+  size = 240,
+}: {
+  size?: number;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [mode, setMode] = useState<ToolMode>("draw");
+
+  // A function that initializes the canvas when the component is first rendered, making it fully black (blank) and setting lines to be rounded
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    canvas.width = size;
+    canvas.height = size;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+  }, []);
+
+  // Canvas and buttons div
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, height: "100%" }}>
+      <div
+        style={{
+          width: "100%",
+          aspectRatio: "1 / 1",
+          borderRadius: 12,
+          overflow: "hidden",
+          border: "1px solid rgba(255,255,255,0.10)",
+          background: "black",
+        }}
+      >
+        {/* Where we create the canvas and set internal interactions based on mouse events */}
+        <canvas
+          ref={canvasRef}
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "block",
+            touchAction: "none",
+          }}
+        />
+      </div>
+
+      {/* Where we create the buttons and click interactions to change modes on canvas */}
+      <div 
+        style={{ 
+          display: "flex", 
+          gap: 8, 
+          alignItems: "center", 
+          justifyContent: "center", 
+          flexWrap: "wrap" 
+        }}
+      >
+        <button
+          style={{
+            padding: "6px 10px",
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.12)",
+            background: mode === "draw" ? "rgba(122,162,255,0.25)" : "rgba(255,255,255,0.06)",
+            color: "rgba(255,255,255,0.9)",
+            cursor: "pointer",
+          }}
+        >
+          Draw
+        </button>
+
+        <button
+          style={{
+            padding: "6px 10px",
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.12)",
+            background: mode === "erase" ? "rgba(255,140,140,0.22)" : "rgba(255,255,255,0.06)",
+            color: "rgba(255,255,255,0.9)",
+            cursor: "pointer",
+          }}
+        >
+          Erase
+        </button>
+
+        <button
+          style={{
+            padding: "6px 10px",
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.12)",
+            background: "rgba(255,255,255,0.06)",
+            color: "rgba(255,255,255,0.9)",
+            cursor: "pointer",
+          }}
+        >
+          Clear
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // type created to keep track of dataset selection
 export type DatasetKey = "mnist" | "fashion-mnist" | "cifar-10" | "imagenet";
 
@@ -474,6 +594,7 @@ export type DatasetKey = "mnist" | "fashion-mnist" | "cifar-10" | "imagenet";
 Creates a button for dataset selection, so that users can decide what dataset to train the model on
 
 input:
+- training: a boolean that determines whether the sliders are locked or not
 - label: the identifier of the dataset
 - imageSrc: path to dataset representing image
 - selected: a boolean to indicate whether the dataset is selected or not
@@ -483,11 +604,13 @@ output:
 - a stylized and interactive button with the dataset name and representative image 
 */
 export function DatasetTile({
+  training,
   label,
   imageSrc,
   selected,
   onClick,
 }: {
+  training: boolean;
   label: string;
   imageSrc: string;
   selected: boolean;
@@ -508,6 +631,7 @@ export function DatasetTile({
         padding: 0,
         background: "black",
       }}
+      disabled={!training}
     >
       {/* Dataset representative image */}
       <img

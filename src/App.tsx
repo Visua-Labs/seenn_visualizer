@@ -5,12 +5,13 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } f
 import { startTraining, resume, setPaused, setStopped } from "./model/nn.js";
 
 import * as AppElements from "./app_elements.tsx";
+import { train } from "@tensorflow/tfjs";
 
 export default function App() {
   // Defining CNN training control and tracking state variables
   const [trainingStarted, setTrainingStarted] = useState(false);
   const [trainingActive, setTrainingActive] = useState(false);
-  const [trainingStopped, setTrainingStopped] = useState(false);
+  const [trainingStopped, setTrainingStopped] = useState(true);
   const [trainLossData, setTrainLossData] = useState<{batch: number, loss: number}[]>([]);
   const [valLossData, setValLossData] = useState<{batch: number, valLoss: number}[]>([]);
   const [trainAccData, setTrainAccData] = useState<{batch: number, acc: number}[]>([]);
@@ -110,8 +111,8 @@ export default function App() {
       { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
       { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 0 },
       { key: "kernel", label: "Kernel Size", min: 2, max: 7, step: 1, value: 3 },
-      { key: "filters1", label: "Filters in Conv 1", min: 8, max: 32, step: 8, value: 16 },
-      { key: "filters2", label: "Filters in Conv 2", min: 8, max: 32, step: 4, value: 8 },
+      { key: "filters1", label: "Filters in Conv 1", min: 4, max: 16, step: 4, value: 8 },
+      { key: "filters2", label: "Filters in Conv 2", min: 4, max: 16, step: 4, value: 8 },
     ],
   );
 
@@ -248,6 +249,7 @@ export default function App() {
 
           {/* Hyperparameter sliders*/}
           <AppElements.SliderRow
+            training={trainingStopped}
             items={sliders}
             onChange={(key, newValue) => {
               setSliders(prev =>
@@ -281,6 +283,7 @@ export default function App() {
                 }}
               >
                 <AppElements.DatasetTile
+                  training={trainingStopped}
                   label="MNIST"
                   imageSrc="/mnist.png"
                   selected={dataset === "mnist"}
@@ -288,18 +291,21 @@ export default function App() {
                 />
 
                 <AppElements.DatasetTile
+                  training={trainingStopped}
                   label="Fashion-MNIST"
                   imageSrc="/fashion_mnist.png"
                   selected={dataset === "fashion-mnist"}
                   onClick={() => setDataset("fashion-mnist")}
                 />
                 <AppElements.DatasetTile
+                  training={trainingStopped}
                   label="CIFAR-10"
                   imageSrc="/cifar10.png"
                   selected={dataset === "cifar-10"}
                   onClick={() => setDataset("cifar-10")}
                 />
                 <AppElements.DatasetTile
+                  training={trainingStopped}
                   label="ImageNet"
                   imageSrc="/imagenet.png"
                   selected={dataset === "imagenet"}
@@ -309,7 +315,7 @@ export default function App() {
             </AppElements.SquarePanel>
 
             <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} height={287}>
-              <AppElements.DrawCanvas size={240} brushSize={18} />
+              {!trainingActive? <AppElements.DrawCanvas size={240} brushSize={18} /> : <AppElements.EmptyCanvas size={240} />}
             </AppElements.SquarePanel>
           </div>
 
