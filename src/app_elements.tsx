@@ -215,6 +215,8 @@ export function DrawCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const lastPosRef = useRef<{ x: number; y: number } | null>(null);
+  const prevState = useRef<ImageData | null>(null);
+  const currState = useRef<ImageData | null>(null);
 
   const [mode, setMode] = useState<ToolMode>("draw");
 
@@ -238,6 +240,19 @@ export function DrawCanvas({
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
   }, []);
+
+  /*
+  */
+  function getUserDrawing() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    // const data = imageData.data;
+    return canvas.toDataURL();
+  }
 
   /*
   Converts pointer event (mouse) coordinates to canvas coordinates. 
@@ -285,8 +300,9 @@ export function DrawCanvas({
       ctx.globalCompositeOperation = "source-over";
       ctx.strokeStyle = "white";
     } else {
-      // erasing by removing pixels (reveals black background)
-      ctx.globalCompositeOperation = "destination-out";
+      // paints over the pixels black
+      ctx.globalCompositeOperation = "source-over";
+      ctx.strokeStyle = "black"; 
     }
 
     ctx.lineWidth = brushSize;
@@ -343,7 +359,16 @@ export function DrawCanvas({
     strokeLine(last, p);
     lastPosRef.current = p;
   }
-
+  // Function to compare two arrays by value
+  function arraysEqual(
+    a: Uint8ClampedArray, 
+    b: Uint8ClampedArray
+  ){
+    if (a.length !== b.length) {
+      return false;
+    }
+    return a.every((val, i) => val === b[i]);
+  };
   /*
   Stops the drawing action.
 
@@ -361,7 +386,17 @@ export function DrawCanvas({
 
     const canvas = canvasRef.current;
     if (!canvas) return;
-
+    
+    // Record the current state of the canvas
+    currState.current = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height) ?? null;
+    
+    // This statement is True when user draws for the first time
+    if (prevState.current === null && currState.current) {
+      console.log(getUserDrawing());
+    } else if (prevState.current && currState.current && !arraysEqual(prevState.current.data, currState.current.data)) {
+      console.log(getUserDrawing());
+    }
+    prevState.current = currState.current;
     canvas.releasePointerCapture(e.pointerId);
   }
 
@@ -382,6 +417,8 @@ export function DrawCanvas({
     ctx.fillStyle = "black";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.restore();
+    // Update the previous state to the cleared canvas
+    prevState.current = ctx.getImageData(0, 0, canvas.width, canvas.height);
   }
 
   // Canvas and buttons div
@@ -404,7 +441,7 @@ export function DrawCanvas({
           onPointerMove={onPointerMove}
           onPointerUp={stopDrawing}
           onPointerCancel={stopDrawing}
-          onPointerLeave={stopDrawing}
+          // onPointerLeave={stopDrawing}
           style={{
             width: "100%",
             height: "100%",
@@ -486,7 +523,6 @@ export function EmptyCanvas({
   size?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [mode, setMode] = useState<ToolMode>("draw");
 
   // A function that initializes the canvas when the component is first rendered, making it fully black (blank) and setting lines to be rounded
   useEffect(() => {
@@ -549,10 +585,11 @@ export function EmptyCanvas({
             padding: "6px 10px",
             borderRadius: 10,
             border: "1px solid rgba(255,255,255,0.12)",
-            background: mode === "draw" ? "rgba(122,162,255,0.25)" : "rgba(255,255,255,0.06)",
+            background: "rgba(255,255,255,0.06)",
             color: "rgba(255,255,255,0.9)",
             cursor: "pointer",
           }}
+          disabled={true}
         >
           Draw
         </button>
@@ -562,10 +599,11 @@ export function EmptyCanvas({
             padding: "6px 10px",
             borderRadius: 10,
             border: "1px solid rgba(255,255,255,0.12)",
-            background: mode === "erase" ? "rgba(255,140,140,0.22)" : "rgba(255,255,255,0.06)",
+            background: "rgba(255,255,255,0.06)",
             color: "rgba(255,255,255,0.9)",
             cursor: "pointer",
           }}
+          disabled={true}
         >
           Erase
         </button>
@@ -579,6 +617,7 @@ export function EmptyCanvas({
             color: "rgba(255,255,255,0.9)",
             cursor: "pointer",
           }}
+          disabled={true}
         >
           Clear
         </button>

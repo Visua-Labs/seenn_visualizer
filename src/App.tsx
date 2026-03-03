@@ -97,12 +97,12 @@ export default function App() {
   async function stopTraining(){
     setTrainingStopped(true);
     setTrainingStarted(false);
+    setStopped(true);
+    resume();
     setTrainLossData([]);
     setValLossData([]);
     setTrainAccData([]);
     setValAccData([]);
-    setStopped(true);
-    resume();
   }
 
   // Defining the hyperparameter sliders
