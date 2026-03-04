@@ -1,7 +1,6 @@
 import * as tf from '@tensorflow/tfjs';
 
 import {IMAGE_H, IMAGE_W, MnistData} from './data';
-import { useState } from 'react';
 
 /*
 Creating the convolutional model
@@ -80,15 +79,18 @@ input:
 - model: model to be copied
 
 output:
-- the copy of the model
+- a copy of the model
 */
 async function cloneModel(
   model
 ) {
-  const newModel = tf.models.modelFromJSON(model.toJSON());
-  const weights = model.getWeights();
-  newModel.setWeights(weights);
-  return newModel;
+  // Serializes the model to a JSON-like object and saving it in memory (RAM)
+  const modelArtifacts = await model.save(tf.io.withSaveHandler(async (artifacts) => artifacts));
+  
+  // Loads the model back as a completely new instance
+  const clonedModel = await tf.loadLayersModel(tf.io.fromMemory(modelArtifacts));
+  
+  return clonedModel;
 }
 
 /*
@@ -196,7 +198,7 @@ async function train(
         // Accumulating batches through epochs and updating interface logs/plots if a certain amount of batches has been processed
         trainBatchCount++;
         if (onBatchUpdate && batch % 15 === 0) {
-          currentModel = cloneModel(model);
+          currentModel = await cloneModel(model);
           onBatchUpdate(trainBatchCount, logs.loss, logs.acc);
         }
         await tf.nextFrame();

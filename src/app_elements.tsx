@@ -199,6 +199,7 @@ Creates the div that contains the canvas for drawing the input image,
 as well as the buttons for switching between draw and erase mode, and clearing the canvas
 
 input:
+- onExport: callback function to export the state of canvas when we want to use the user drawn image
 - size: the size of the canvas (width and height)
 - brushsize: the size of the brush used for drawing and erasing
 
@@ -206,11 +207,13 @@ output:
 - div with a drawing canvas and buttons for controlling the drawing mode
 */
 export function DrawCanvas({
+  onExport,
   size = 240,
   brushSize = 18,
 }: {
   size?: number;
   brushSize?: number;
+  onExport: (canvas: HTMLCanvasElement) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
@@ -241,24 +244,6 @@ export function DrawCanvas({
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
   }, []);
-
-  /*
-  Gets the canvas drawing so we can later pass it through the network
-
-  No input
-
-  output:
-  - image data from drawing so that we can forward pass it through the network
-  */
-  function getUserDrawing() {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    return imageData.data;
-  }
 
   /*
   Converts pointer event (mouse) coordinates to canvas coordinates. 
@@ -400,9 +385,9 @@ export function DrawCanvas({
     
     // This statement is True when user draws for the first time
     if (prevState.current === null && currState.current) {
-      updateCurrImage(getUserDrawing());
+      onExport(canvas);
     } else if (prevState.current && currState.current && !arraysEqual(prevState.current.data, currState.current.data)) {
-      updateCurrImage(getUserDrawing());
+      onExport(canvas);
     }
     prevState.current = currState.current;
     canvas.releasePointerCapture(e.pointerId);
@@ -456,7 +441,6 @@ export function DrawCanvas({
             touchAction: "none",
             cursor: mode === "draw" ? 'url("/paintbrush.svg") 0 32, auto' : 'url("/eraser.svg") 8 32, auto',
           }}
-          // data = {currImage}
         />
       </div>
 

@@ -5,7 +5,7 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } f
 import { startTraining, resume, setPaused, setStopped } from "./model/nn.js";
 
 import * as AppElements from "./app_elements.tsx";
-import { train } from "@tensorflow/tfjs";
+import * as tf from '@tensorflow/tfjs';
 
 export default function App() {
   // Defining CNN training control and tracking state variables
@@ -18,7 +18,33 @@ export default function App() {
   const [valAccData, setValAccData] = useState<{batch: number, valAcc: number}[]>([]);
   
   // Defining variables for forward pass
-  let model = null;
+  const [model, setModel] = useState<tf.LayersModel | null>(null);
+
+  // Handling forward passes on canvas updates
+  const handleCanvasUpdate = async (canvas: HTMLCanvasElement) => {
+    console.log(model)
+    if (!model) return;
+
+    // Converts canvas to tensor (MNIST-only for now) in a clean-GPU fashion to make sure the app doesn't crash
+    const tensor = tf.tidy(() => {
+      return tf.browser.fromPixels(canvas, 1)
+        .resizeNearestNeighbor([28, 28])
+        .toFloat()
+        .div(tf.scalar(255.0))
+        .expandDims(0);
+    });
+
+    // Computing prediction and syncing GPU and browser data
+    const prediction = model.predict(tensor) as tf.Tensor;
+    const results = await prediction.data();
+    const predictedValue = prediction.argMax(1).dataSync()[0];
+
+    console.log("Predicted Digit:", predictedValue);
+
+    // Manual final garbage collection of tensors
+    tensor.dispose();
+    prediction.dispose();
+  };
 
   // Assyncronous function to handle training when training button is clicked
   async function handleTrain() {
@@ -69,8 +95,7 @@ export default function App() {
   */
   async function pauseTraining(){
     setTrainingActive(false);
-    model = setPaused(true);
-    model.summary()
+    setModel(setPaused(true));
   }
 
   /*
@@ -319,7 +344,7 @@ export default function App() {
             </AppElements.SquarePanel>
 
             <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} height={287}>
-              {!trainingActive? <AppElements.DrawCanvas size={240} brushSize={18} /> : <AppElements.EmptyCanvas size={240} />}
+              {!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} size={240} brushSize={18} /> : <AppElements.EmptyCanvas size={240} />}
             </AppElements.SquarePanel>
           </div>
 
