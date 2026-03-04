@@ -217,6 +217,7 @@ export function DrawCanvas({
   const lastPosRef = useRef<{ x: number; y: number } | null>(null);
   const prevState = useRef<ImageData | null>(null);
   const currState = useRef<ImageData | null>(null);
+  const [currImage, updateCurrImage] = useState<Uint8ClampedArray>();
 
   const [mode, setMode] = useState<ToolMode>("draw");
 
@@ -242,6 +243,12 @@ export function DrawCanvas({
   }, []);
 
   /*
+  Gets the canvas drawing so we can later pass it through the network
+
+  No input
+
+  output:
+  - image data from drawing so that we can forward pass it through the network
   */
   function getUserDrawing() {
     const canvas = canvasRef.current;
@@ -249,9 +256,8 @@ export function DrawCanvas({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    // const data = imageData.data;
-    return canvas.toDataURL();
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return imageData.data;
   }
 
   /*
@@ -359,6 +365,7 @@ export function DrawCanvas({
     strokeLine(last, p);
     lastPosRef.current = p;
   }
+  
   // Function to compare two arrays by value
   function arraysEqual(
     a: Uint8ClampedArray, 
@@ -369,6 +376,7 @@ export function DrawCanvas({
     }
     return a.every((val, i) => val === b[i]);
   };
+  
   /*
   Stops the drawing action.
 
@@ -392,9 +400,9 @@ export function DrawCanvas({
     
     // This statement is True when user draws for the first time
     if (prevState.current === null && currState.current) {
-      console.log(getUserDrawing());
+      updateCurrImage(getUserDrawing());
     } else if (prevState.current && currState.current && !arraysEqual(prevState.current.data, currState.current.data)) {
-      console.log(getUserDrawing());
+      updateCurrImage(getUserDrawing());
     }
     prevState.current = currState.current;
     canvas.releasePointerCapture(e.pointerId);
@@ -441,7 +449,6 @@ export function DrawCanvas({
           onPointerMove={onPointerMove}
           onPointerUp={stopDrawing}
           onPointerCancel={stopDrawing}
-          // onPointerLeave={stopDrawing}
           style={{
             width: "100%",
             height: "100%",
@@ -449,6 +456,7 @@ export function DrawCanvas({
             touchAction: "none",
             cursor: mode === "draw" ? 'url("/paintbrush.svg") 0 32, auto' : 'url("/eraser.svg") 8 32, auto',
           }}
+          // data = {currImage}
         />
       </div>
 
@@ -962,3 +970,10 @@ export function InfoButton({
     </div>
   );
 }
+
+/*
+
+*/
+// export function latentSpaceProjection({
+
+// })

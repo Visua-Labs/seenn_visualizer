@@ -1,6 +1,7 @@
 import * as tf from '@tensorflow/tfjs';
 
 import {IMAGE_H, IMAGE_W, MnistData} from './data';
+import { useState } from 'react';
 
 /*
 Creating the convolutional model
@@ -69,6 +70,27 @@ let resumeTraining = null;
 let isPaused = false;
 let trainingStopped = false;
 
+// Tracking current state of model
+let currentModel = null;
+
+/*
+Creates a copy of a model
+
+input:
+- model: model to be copied
+
+output:
+- the copy of the model
+*/
+async function cloneModel(
+  model
+) {
+  const newModel = tf.models.modelFromJSON(model.toJSON());
+  const weights = model.getWeights();
+  newModel.setWeights(weights);
+  return newModel;
+}
+
 /*
 Updates the stop state for the app
 */
@@ -81,6 +103,7 @@ Updates the pause state for the app
 */
 export function setPaused(value) {
   isPaused = value;
+  return currentModel;
 }
 
 /* 
@@ -101,6 +124,16 @@ export function resume() {
     resumeTraining = null;
   }
 }
+
+/*
+*/
+// export function forwardPass(
+//   data,
+//   model
+// ) {
+//   prediction = model.predict(data);
+  
+// }
 
 /*
 Training the model
@@ -163,6 +196,7 @@ async function train(
         // Accumulating batches through epochs and updating interface logs/plots if a certain amount of batches has been processed
         trainBatchCount++;
         if (onBatchUpdate && batch % 15 === 0) {
+          currentModel = cloneModel(model);
           onBatchUpdate(trainBatchCount, logs.loss, logs.acc);
         }
         await tf.nextFrame();
@@ -170,9 +204,10 @@ async function train(
 
       // Computations at the end of an epoch
       onEpochEnd: async (epoch, logs) => {
+
+
         // Updating interface logs/plots at the end of an epoch
         if (onEpochUpdate && !trainingStopped) {
-          console.log( 'batch is ', trainBatchCount, ' and val loss is ', logs.val_loss, ' and val acc is ', logs.val_acc);
           onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc);
         }
         await tf.nextFrame();

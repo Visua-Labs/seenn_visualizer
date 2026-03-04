@@ -16,6 +16,9 @@ export default function App() {
   const [valLossData, setValLossData] = useState<{batch: number, valLoss: number}[]>([]);
   const [trainAccData, setTrainAccData] = useState<{batch: number, acc: number}[]>([]);
   const [valAccData, setValAccData] = useState<{batch: number, valAcc: number}[]>([]);
+  
+  // Defining variables for forward pass
+  let model = null;
 
   // Assyncronous function to handle training when training button is clicked
   async function handleTrain() {
@@ -66,7 +69,8 @@ export default function App() {
   */
   async function pauseTraining(){
     setTrainingActive(false);
-    setPaused(true);
+    model = setPaused(true);
+    model.summary()
   }
 
   /*
