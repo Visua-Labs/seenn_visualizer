@@ -17,12 +17,27 @@ export default function App() {
   const [trainAccData, setTrainAccData] = useState<{batch: number, acc: number}[]>([]);
   const [valAccData, setValAccData] = useState<{batch: number, valAcc: number}[]>([]);
   
-  // Defining variables for forward pass
+  // Defining model for forward pass
   const [model, setModel] = useState<tf.LayersModel | null>(null);
+
+/*
+model = random initialization
+model = nn.js model when pause training
+model = random initialization when restart
+
+Now:
+- Initialize the model randomly on App
+- Reinitialize the model on restartTraining
+- Remove the model after startTraining
+
+Next steps:
+- Adapt tf reading of image according to the dataset
+- Project custom input on 2D using UMAP
+- Project the whole test set on 2D using UMAP
+*/
 
   // Handling forward passes on canvas updates
   const handleCanvasUpdate = async (canvas: HTMLCanvasElement) => {
-    console.log(model)
     if (!model) return;
 
     // Converts canvas to tensor (MNIST-only for now) in a clean-GPU fashion to make sure the app doesn't crash

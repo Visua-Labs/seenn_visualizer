@@ -16,7 +16,7 @@ input:
 output:
   - The tensorflow CNN model
 */
-function createConvModel(
+export function createConvModel(
   rgb = false,
   stride = 1,
   padding = 0,

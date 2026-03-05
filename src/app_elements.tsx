@@ -211,9 +211,9 @@ export function DrawCanvas({
   size = 240,
   brushSize = 18,
 }: {
+  onExport: (canvas: HTMLCanvasElement) => void;
   size?: number;
   brushSize?: number;
-  onExport: (canvas: HTMLCanvasElement) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
