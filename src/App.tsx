@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 // @ts-ignore
-import { startTraining, resume, setPaused, setStopped } from "./model/nn.js";
+import { startTraining, resume, setPaused, setStopped, createConvModel } from "./model/nn.js";
 
 import * as AppElements from "./app_elements.tsx";
 import * as tf from '@tensorflow/tfjs';
@@ -16,9 +16,48 @@ export default function App() {
   const [valLossData, setValLossData] = useState<{batch: number, valLoss: number}[]>([]);
   const [trainAccData, setTrainAccData] = useState<{batch: number, acc: number}[]>([]);
   const [valAccData, setValAccData] = useState<{batch: number, valAcc: number}[]>([]);
+  // Defining dataset selection state variable
+  const [dataset, setDataset] = useState<AppElements.DatasetKey>("mnist");
+  // Defining the hyperparameter sliders
+  const [sliders, setSliders] = useState<AppElements.SliderSpec[]>(
+    [
+      { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
+      { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 0 },
+      { key: "kernel", label: "Kernel Size", min: 2, max: 7, step: 1, value: 3 },
+      { key: "filters1", label: "Filters in Conv 1", min: 4, max: 16, step: 4, value: 8 },
+      { key: "filters2", label: "Filters in Conv 2", min: 4, max: 16, step: 4, value: 8 },
+    ],
+  );
   
-  // Defining model for forward pass
-  const [model, setModel] = useState<tf.LayersModel | null>(null);
+  const getSlider = (key: string, fallback: number) =>
+      sliders.find(s => s.key === key)?.value ?? fallback;
+
+  const stride = getSlider("stride", 1);
+  const padding = getSlider("padding", 0);
+  const kernelSize = getSlider("kernel", 3);
+  const conv1Filters = getSlider("filters1", 32);
+  const conv2Filters = getSlider("filters2", 16);
+  const rgb = dataset === "cifar-10" || dataset === "imagenet";
+  // Defining the initial model for forward pass
+  const [model, setModel] = useState<tf.LayersModel | null>(createConvModel(
+        rgb,
+        stride,
+        padding,
+        kernelSize,
+        conv1Filters,
+        conv2Filters,
+      ));
+  // Function that updated the model whenever the value of any of the sliders change 
+  useEffect(() => {
+    setModel(createConvModel(
+        rgb,
+        stride,
+        padding,
+        kernelSize,
+        conv1Filters,
+        conv2Filters
+    ));
+  }, [rgb, stride, padding, kernelSize, conv1Filters, conv2Filters]); 
 
 /*
 model = random initialization
@@ -38,8 +77,8 @@ Next steps:
 
   // Handling forward passes on canvas updates
   const handleCanvasUpdate = async (canvas: HTMLCanvasElement) => {
-    if (!model) return;
 
+    console.log(model?.summary())
     // Converts canvas to tensor (MNIST-only for now) in a clean-GPU fashion to make sure the app doesn't crash
     const tensor = tf.tidy(() => {
       return tf.browser.fromPixels(canvas, 1)
@@ -50,7 +89,7 @@ Next steps:
     });
 
     // Computing prediction and syncing GPU and browser data
-    const prediction = model.predict(tensor) as tf.Tensor;
+    const prediction = model?.predict(tensor) as tf.Tensor;
     const results = await prediction.data();
     const predictedValue = prediction.argMax(1).dataSync()[0];
 
@@ -71,19 +110,9 @@ Next steps:
     setValLossData([]);
     setTrainAccData([]);
     setValAccData([]);
-
-    // Getting slider values
-    const getSlider = (key: string, fallback: number) =>
-      sliders.find(s => s.key === key)?.value ?? fallback;
-
-    const stride = getSlider("stride", 1);
-    const padding = getSlider("padding", 0);
-    const kernelSize = getSlider("kernel", 3);
-    const conv1Filters = getSlider("filters1", 32);
-    const conv2Filters = getSlider("filters2", 16);
-    const rgb = dataset === "cifar-10" || dataset === "imagenet";
-
-
+    
+    // Set the model inside App.tsx to null to free space 
+    setModel(null)
     // Start training process and wait (within the function) until it finishes
     await startTraining(
       (batch: number, loss: number, acc: number) => {
@@ -147,21 +176,18 @@ Next steps:
     setValLossData([]);
     setTrainAccData([]);
     setValAccData([]);
+    setModel(createConvModel(
+      rgb,
+      stride,
+      padding,
+      kernelSize,
+      conv1Filters,
+      conv2Filters,
+    ));
   }
 
-  // Defining the hyperparameter sliders
-  const [sliders, setSliders] = useState<AppElements.SliderSpec[]>(
-    [
-      { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
-      { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 0 },
-      { key: "kernel", label: "Kernel Size", min: 2, max: 7, step: 1, value: 3 },
-      { key: "filters1", label: "Filters in Conv 1", min: 4, max: 16, step: 4, value: 8 },
-      { key: "filters2", label: "Filters in Conv 2", min: 4, max: 16, step: 4, value: 8 },
-    ],
-  );
-
-  // Defining dataset selection state variable
-  const [dataset, setDataset] = useState<AppElements.DatasetKey>("mnist");
+  // // Defining dataset selection state variable
+  // const [dataset, setDataset] = useState<AppElements.DatasetKey>("mnist");
 
   // Effectily building the app interfaces and interactions
   return (
