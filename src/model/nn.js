@@ -1,5 +1,5 @@
 import * as tf from '@tensorflow/tfjs';
-
+import { UMAP } from 'umap-js';
 import {IMAGE_H, IMAGE_W, MnistData} from './data';
 
 /*
@@ -72,6 +72,57 @@ let trainingStopped = false;
 // Tracking current state of model
 let currentModel = null;
 
+/* 
+Getting feature etxtraction part of a model
+
+input:
+- model: a model to get feature extractor from
+
+output:
+- a feature extractor version of the model (classification model - classification head)
+*/
+function featureExtractor(
+  model
+) {
+  const featureExtractorModel = tf.model({
+      inputs: model.inputs,
+      outputs: model.layers[model.layers.length - 2].output
+    });
+
+  return featureExtractorModel;
+}
+
+/*
+Getting the 2D projections of the test embeddings after FC1
+
+input:
+- testXs: test data 
+
+output:
+- 2D embeddings of the test data
+*/
+async function projectTo2D(
+  testXs
+) {
+  // Get predictions
+  const featureExtractorModel = featureExtractor(currentModel)
+  const featureTensor = featureExtractorModel.predict(testXs);
+  const featureArray = await featureTensor.array();
+
+  // Run UMAP to 2D
+  const umap = new UMAP({
+    nComponents: 2,
+    nNeighbors: 15,
+    minDist: 0.1
+  });
+  const embedding = umap.fit(featureArray);
+
+  // Clean up tensors
+  featureTensor.dispose();
+
+  return embedding;
+}
+
 /*
 Creates a copy of a model
 
@@ -126,16 +177,6 @@ export function resume() {
     resumeTraining = null;
   }
 }
-
-/*
-*/
-// export function forwardPass(
-//   data,
-//   model
-// ) {
-//   prediction = model.predict(data);
-  
-// }
 
 /*
 Training the model
@@ -206,7 +247,17 @@ async function train(
 
       // Computations at the end of an epoch
       onEpochEnd: async (epoch, logs) => {
+        // Test set evaluation and projection
+        const testResult = model.evaluate(testData.xs, testData.labels);
+        const testAccPercent = testResult[1].dataSync()[0] * 100;
+        
+        const testPrediction = model.predict(testData.xs);
+        const testResults = await testPrediction.array();
 
+        const embedding2D = await projectTo2D(testData.xs);
+        console.log("First 5 projected points:", embedding2D.slice(0, 5));
+
+        testPrediction.dispose()
 
         // Updating interface logs/plots at the end of an epoch
         if (onEpochUpdate && !trainingStopped) {
@@ -216,11 +267,6 @@ async function train(
       }
     }
   });
-
-  // Test set evaluation and projection
-  const testResult = model.evaluate(testData.xs, testData.labels);
-  const testAccPercent = testResult[1].dataSync()[0] * 100;
-  const finalValAccPercent = valAcc * 100;
 
 }
 

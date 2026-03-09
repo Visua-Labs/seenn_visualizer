@@ -38,6 +38,7 @@ export default function App() {
   const conv1Filters = getSlider("filters1", 32);
   const conv2Filters = getSlider("filters2", 16);
   const rgb = dataset === "cifar-10" || dataset === "imagenet";
+  
   // Defining the initial model for forward pass
   const [model, setModel] = useState<tf.LayersModel | null>(createConvModel(
         rgb,
@@ -47,7 +48,8 @@ export default function App() {
         conv1Filters,
         conv2Filters,
       ));
-  // Function that updated the model whenever the value of any of the sliders change 
+  
+      // Function that updated the model whenever the value of any of the sliders change 
   useEffect(() => {
     setModel(createConvModel(
         rgb,
@@ -60,19 +62,10 @@ export default function App() {
   }, [rgb, stride, padding, kernelSize, conv1Filters, conv2Filters]); 
 
 /*
-model = random initialization
-model = nn.js model when pause training
-model = random initialization when restart
-
-Now:
-- Initialize the model randomly on App
-- Reinitialize the model on restartTraining
-- Remove the model after startTraining
-
 Next steps:
-- Adapt tf reading of image according to the dataset
-- Project custom input on 2D using UMAP
 - Project the whole test set on 2D using UMAP
+- Project custom input on 2D using UMAP
+- Adapt tf reading of image according to the dataset
 */
 
   // Handling forward passes on canvas updates
