@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Application, Assets, Container, Graphics, Sprite, Texture, } from "pixi.js";
 
 // @ts-ignore
 import { startTraining } from "./model/nn.js";
@@ -955,9 +956,419 @@ export function InfoButton({
   );
 }
 
+
+type LatentPoint = {
+  id: number;
+  x: number;
+  y: number;
+  label?: string | number;
+  imageSrc?: string;
+  color?: number;
+  radius?: number;
+};
+
+type InternalPoint = LatentPoint & {
+  sx: number;
+  sy: number;
+  tx: number;
+  ty: number;
+  sprite?: Sprite;
+};
+
+type HoverState = {
+  x: number;
+  y: number;
+  label?: string | number;
+  imageSrc?: string;
+};
+
+type LatentSpaceProps = {
+  points: LatentPoint[];
+  width: number;
+  height: number;
+  padding?: number;
+  durationMs?: number;
+  backgroundColor?: number;
+};
+
+/*
+Interpolation helper function
+
+input:
+- a: source number
+- b: target number
+- t: timestep representing fraction of movement from on number to the next
+
+output:
+- the intermediate position of the point
+*/
+function lerp({
+  a,
+  b,
+  t
+}: {
+  a: number,
+  b: number,
+  t: number
+}) {
+  return a + (b - a) * t;
+}
+
+/*
+The function that makes the animation of point movement smoother. Accelerates point moevement for t < 0.5, decelerates for t >= 0.5
+
+input:
+- t: timestep of interpolation
+
+output:
+- the amount of movement for a particle on a certain step
+*/
+function easeInOutCubic({
+  t
+}: {
+  t: number
+}) {
+  return t < 0.5? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
 /*
 
 */
-// export function latentSpaceProjection({
+function createCircleTexture({
+  app,
+  radius = 6
+}: {
+  app: Application,
+  radius: number
+}) {
+  const g = new Graphics();
+  g.circle(radius, radius, radius).fill(0xffffff);
 
-// })
+  const texture = app.renderer.generateTexture({
+    target: g,
+  });
+
+  g.destroy();
+  return texture;
+}
+
+/*
+
+*/
+export function LatentSpace({
+  points,
+  width,
+  height,
+  padding = 20,
+  durationMs = 500,
+  backgroundColor = 0x0f1115,
+}: LatentSpaceProps) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const appRef = useRef<Application | null>(null);
+  const pointsContainerRef = useRef<Container | null>(null);
+  const pointTextureRef = useRef<Texture | null>(null);
+
+  const previousPointsRef = useRef<Map<number, InternalPoint>>(new Map());
+  const animationFrameRef = useRef<number | null>(null);
+
+  const [hovered, setHovered] = useState<HoverState | null>(null);
+
+  // Normalize incoming coordinates to screen coordinates
+  const normalizedPoints = useMemo(() => {
+    if (points.length === 0) return [];
+
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+
+    const spanX = Math.max(maxX - minX, 1e-6);
+    const spanY = Math.max(maxY - minY, 1e-6);
+
+    return points.map((p) => {
+      const tx = padding + ((p.x - minX) / spanX) * (width - 2 * padding);
+      const ty = padding + ((p.y - minY) / spanY) * (height - 2 * padding);
+
+      return {
+        ...p,
+        tx,
+        ty,
+        sx: tx,
+        sy: ty,
+      };
+    });
+  }, [points, width, height, padding]);
+
+  // Create Pixi app once
+  useEffect(() => {
+    if (!hostRef.current) return;
+
+    let mounted = true;
+
+    const setup = async () => {
+      const app = new Application();
+
+      await app.init({
+        width,
+        height,
+        backgroundColor,
+        antialias: true,
+      });
+
+      if (!mounted) {
+        app.destroy(true);
+        return;
+      }
+
+      hostRef.current!.appendChild(app.canvas);
+      appRef.current = app;
+
+      const pointsContainer = new Container();
+      app.stage.addChild(pointsContainer);
+      pointsContainerRef.current = pointsContainer;
+
+      pointTextureRef.current = createCircleTexture({app, radius: 6});
+    };
+
+    setup();
+
+    return () => {
+      mounted = false;
+
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+
+      if (appRef.current) {
+        appRef.current.destroy(true, { children: true, texture: false });
+        appRef.current = null;
+      }
+
+      pointsContainerRef.current = null;
+      pointTextureRef.current = null;
+    };
+  }, []);
+
+  // Resize app if width/height change
+  useEffect(() => {
+    const app = appRef.current;
+    if (!app) return;
+
+    app.renderer.resize(width, height);
+  }, [width, height]);
+
+  // Render / update points with interpolation
+  useEffect(() => {
+    const app = appRef.current;
+    const container = pointsContainerRef.current;
+    const pointTexture = pointTextureRef.current;
+
+    if (!app || !container || !pointTexture) return;
+
+    if (animationFrameRef.current !== null) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+
+    const prevMap = previousPointsRef.current;
+    const nextMap = new Map<number, InternalPoint>();
+
+    // remove old sprites for points that disappeared
+    const nextIds = new Set(normalizedPoints.map((p) => p.id));
+    for (const [id, oldPoint] of prevMap.entries()) {
+      if (!nextIds.has(id) && oldPoint.sprite) {
+        container.removeChild(oldPoint.sprite);
+        oldPoint.sprite.destroy();
+      }
+    }
+
+    // create/update point objects
+    for (const p of normalizedPoints) {
+      const prev = prevMap.get(p.id);
+
+      let sprite: Sprite;
+      if (prev?.sprite) {
+        sprite = prev.sprite;
+      } else {
+        sprite = new Sprite(pointTexture);
+        sprite.anchor.set(0.5);
+        sprite.eventMode = "static";
+        sprite.cursor = "pointer";
+
+        sprite.on("pointerover", () => {
+          setHovered({
+            x: sprite.x,
+            y: sprite.y,
+            label: p.label,
+            imageSrc: p.imageSrc,
+          });
+        });
+
+        sprite.on("pointermove", () => {
+          setHovered({
+            x: sprite.x,
+            y: sprite.y,
+            label: p.label,
+            imageSrc: p.imageSrc,
+          });
+        });
+
+        sprite.on("pointerout", () => {
+          setHovered(null);
+        });
+
+        container.addChild(sprite);
+      }
+
+      const radius = p.radius ?? 3;
+      sprite.scale.set(radius / 4); // base texture radius is 4
+      sprite.tint = p.color ?? 0xcd5ffc;
+
+      nextMap.set(p.id, {
+        ...p,
+        sx: prev ? prev.sx : p.tx,
+        sy: prev ? prev.sy : p.ty,
+        tx: p.tx,
+        ty: p.ty,
+        sprite,
+      });
+    }
+
+    // If first render, snap into place
+    if (prevMap.size === 0) {
+      for (const point of nextMap.values()) {
+        if (!point.sprite) continue;
+        point.sx = point.tx;
+        point.sy = point.ty;
+        point.sprite.x = point.tx;
+        point.sprite.y = point.ty;
+      }
+      previousPointsRef.current = nextMap;
+      return;
+    }
+
+    const start = performance.now();
+
+    const animate = (now: number) => {
+      const elapsed = now - start;
+      const rawT = Math.min(elapsed / durationMs, 1);
+      const t = easeInOutCubic({t: rawT});
+
+      for (const point of nextMap.values()) {
+        if (!point.sprite) continue;
+
+        point.sx = lerp({a: point.sx, b: point.tx, t: t});
+        point.sy = lerp({a: point.sy, b: point.ty, t: t});
+
+        point.sprite.x = point.sx;
+        point.sprite.y = point.sy;
+      }
+
+      if (hovered) {
+        const hoveredPoint = [...nextMap.values()].find(
+          (p) => p.label === hovered.label && p.imageSrc === hovered.imageSrc
+        );
+        if (hoveredPoint?.sprite) {
+          setHovered({
+            x: hoveredPoint.sprite.x,
+            y: hoveredPoint.sprite.y,
+            label: hoveredPoint.label,
+            imageSrc: hoveredPoint.imageSrc,
+          });
+        }
+      }
+
+      if (rawT < 1) {
+        animationFrameRef.current = requestAnimationFrame(animate);
+      } else {
+        // final snap to exact target
+        for (const point of nextMap.values()) {
+          if (!point.sprite) continue;
+          point.sx = point.tx;
+          point.sy = point.ty;
+          point.sprite.x = point.tx;
+          point.sprite.y = point.ty;
+        }
+
+        previousPointsRef.current = nextMap;
+        animationFrameRef.current = null;
+      }
+    };
+
+    animationFrameRef.current = requestAnimationFrame(animate);
+
+    return () => {
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+    };
+  }, [normalizedPoints, durationMs]);
+
+  return (
+    <div
+      style={{
+        position: "relative",
+        width,
+        height,
+        borderRadius: 12,
+        overflow: "hidden",
+        background: "#0f1115",
+      }}
+    >
+      <div ref={hostRef} style={{ width: "100%", height: "100%" }} />
+
+      {hovered && (
+        <div
+          style={{
+            position: "absolute",
+            left: Math.min(hovered.x + 14, width - 140),
+            top: Math.min(hovered.y + 14, height - 170),
+            width: 120,
+            padding: 10,
+            borderRadius: 10,
+            background: "rgba(20,20,24,0.96)",
+            border: "1px solid rgba(255,255,255,0.08)",
+            color: "white",
+            pointerEvents: "none",
+            boxShadow: "0 10px 25px rgba(0,0,0,0.35)",
+            zIndex: 5,
+          }}
+        >
+          {hovered.imageSrc ? (
+            <img
+              src={hovered.imageSrc}
+              alt={String(hovered.label ?? "point")}
+              style={{
+                width: 96,
+                height: 96,
+                objectFit: "contain",
+                background: "white",
+                borderRadius: 6,
+                display: "block",
+                margin: "0 auto 8px auto",
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                width: 96,
+                height: 96,
+                margin: "0 auto 8px auto",
+                borderRadius: 6,
+                background: "rgba(255,255,255,0.06)",
+              }}
+            />
+          )}
+
+          <div style={{ fontSize: 13, fontWeight: 700 }}>
+            Label: {hovered.label ?? "—"}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

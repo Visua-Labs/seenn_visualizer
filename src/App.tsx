@@ -16,8 +16,10 @@ export default function App() {
   const [valLossData, setValLossData] = useState<{batch: number, valLoss: number}[]>([]);
   const [trainAccData, setTrainAccData] = useState<{batch: number, acc: number}[]>([]);
   const [valAccData, setValAccData] = useState<{batch: number, valAcc: number}[]>([]);
+
   // Defining dataset selection state variable
   const [dataset, setDataset] = useState<AppElements.DatasetKey>("mnist");
+  
   // Defining the hyperparameter sliders
   const [sliders, setSliders] = useState<AppElements.SliderSpec[]>(
     [
@@ -29,6 +31,7 @@ export default function App() {
     ],
   );
   
+  // Getting slider values for model
   const getSlider = (key: string, fallback: number) =>
       sliders.find(s => s.key === key)?.value ?? fallback;
 
@@ -49,7 +52,13 @@ export default function App() {
         conv2Filters,
       ));
   
-      // Function that updated the model whenever the value of any of the sliders change 
+  const latentPoints = [
+    { id: 0, x: 0.12, y: 0.44, label: 7, imageSrc: "/mnist.png", color: 0xff6b6b },
+    { id: 1, x: 0.91, y: 0.32, label: 2, imageSrc: "/mnist.png", color: 0x4dabf7 },
+    { id: 2, x: 0.55, y: 0.88, label: 9, imageSrc: "/mnist.png", color: 0x51cf66 },
+  ];
+
+  // Function that updated the model whenever the value of any of the sliders change 
   useEffect(() => {
     setModel(createConvModel(
         rgb,
@@ -741,7 +750,12 @@ Next steps:
             </div>
 
             <AppElements.SquarePanel title="Latent Space Projection" subtitle={<AppElements.InfoButton text="Projection of the test set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings"/>} height={410}>
-              <div>Minoxca</div>
+              <AppElements.LatentSpace
+                points={latentPoints}
+                width={650}
+                height={360}
+                durationMs={600}
+              />
             </AppElements.SquarePanel>
           </div>
         </div>
