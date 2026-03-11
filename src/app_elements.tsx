@@ -956,7 +956,7 @@ export function InfoButton({
   );
 }
 
-
+// Definition of helper data types for latentSpace component
 type LatentPoint = {
   id: number;
   x: number;
@@ -976,6 +976,7 @@ type InternalPoint = LatentPoint & {
 };
 
 type HoverState = {
+  id: number;
   x: number;
   y: number;
   label: string | number;
@@ -1032,22 +1033,20 @@ function easeInOutCubic({
 }
 
 /*
-Creates the circle texture for points
+Creates the circle texture for points with a standard radius
 
 -inputs:
 - app: the Pixijs application
-- radius: the radius of the circles
 
--output: the rendered circle element
+-output: the rendered circle texture
 */
 function createCircleTexture({
-  app,
-  radius = 8
+  app
 }: {
-  app: Application,
-  radius: number
+  app: Application
 }) {
   const g = new Graphics();
+  const radius = 8;
   g.circle(radius, radius, radius).fill(0xffffff);
 
   const texture = app.renderer.generateTexture({
@@ -1065,7 +1064,7 @@ export function LatentSpace({
   points,
   width,
   height,
-  padding = 20,
+  padding = 15,
   durationMs = 500,
   backgroundColor = 0x0f1115,
 }: LatentSpaceProps) {
@@ -1136,10 +1135,11 @@ export function LatentSpace({
       appRef.current = app;
 
       const pointsContainer = new Container();
+
       app.stage.addChild(pointsContainer);
       pointsContainerRef.current = pointsContainer;
 
-      pointTextureRef.current = createCircleTexture({app, radius: points[0]["radius"]});
+      pointTextureRef.current = createCircleTexture({app});
     };
 
     setup();
@@ -1148,11 +1148,7 @@ export function LatentSpace({
     return () => {
       mounted = false;
 
-      if (animationFrameRef.current !== null) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
-
-      // Destroy the pixi app but keep the textures that it uses in case something else is using them too
+      // Destroy the pixi app
       if (appRef.current) {
         appRef.current.destroy(true, { children: true, texture: true });
         appRef.current = null;
@@ -1163,15 +1159,7 @@ export function LatentSpace({
     };
   }, []);
 
-  // Resize app if width/height change
-  useEffect(() => {
-    const app = appRef.current;
-    if (!app) return;
-
-    app.renderer.resize(width, height);
-  }, [width, height]);
-
-  // Render/update points with interpolation
+  // Render/update points with interpolation and animates them
   useEffect(() => {
     const app = appRef.current;
     const container = pointsContainerRef.current;
@@ -1190,8 +1178,6 @@ export function LatentSpace({
 
     // Remove old sprites for points that disappeared
     const nextIds = new Set(normalizedPoints.map((p) => p.id));
-
-    // Destroy points that don't exist in the next frame
     for (const [id, oldPoint] of prevMap.entries()) {
       if (!nextIds.has(id) && oldPoint.sprite) {
         container.removeChild(oldPoint.sprite);
@@ -1209,12 +1195,19 @@ export function LatentSpace({
         sprite = prev.sprite;
       } else {
         sprite = new Sprite(pointTexture);
+       
+        // Setting point parameters
         sprite.anchor.set(0.5);
-        sprite.eventMode = "static";
-        sprite.cursor = "pointer";
+        const baseRadius = 8;
+        sprite.scale.set(p.radius/baseRadius)
+        sprite.tint = p.color;
+        // sprite.cursor = "pointer";
 
+        // Setting point interactions
+        sprite.eventMode = "static";
         sprite.on("pointerover", () => {
           setHovered({
+            id: p.id,
             x: sprite.x,
             y: sprite.y,
             label: p.label,
@@ -1229,8 +1222,8 @@ export function LatentSpace({
         container.addChild(sprite);
       }
 
-      sprite.tint = p.color;
-
+      sprite.x = prev ? prev.sx : p.tx;
+      sprite.y = prev ? prev.sy : p.ty;
       nextMap.set(p.id, {
         ...p,
         sx: prev ? prev.sx : p.tx,
@@ -1241,65 +1234,41 @@ export function LatentSpace({
       });
     }
 
-    // If first render, snap into place instead of interpolating
+    // If first render, return early to avoid animating non-existing movement
     if (prevMap.size === 0) {
-      for (const point of nextMap.values()) {
-        if (!point.sprite) continue;
-        point.sx = point.tx;
-        point.sy = point.ty;
-        point.sprite.x = point.tx;
-        point.sprite.y = point.ty;
-      }
       previousPointsRef.current = nextMap;
       return;
     }
 
-    // Measure time passed since the page started
+    // Function to animate point movement
     const start = performance.now();
-
-    // Function that animates point movement
     const animate = (now: number) => {
       const elapsed = now - start;
 
-      // 0 - animation started, 1 - animation complete
+      // Getting the t paramenter for smooth interpolation movement
       const rawT = Math.min(elapsed / durationMs, 1);
       const t = easeInOutCubic({t: rawT});
 
       // Update point sprite positions to be re-rendered during the next animation request
       for (const point of nextMap.values()) {
-        if (!point.sprite) continue;
-
-        point.sx = lerp({a: point.sx, b: point.tx, t: t});
-        point.sy = lerp({a: point.sy, b: point.ty, t: t});
-
-        point.sprite.x = point.sx;
-        point.sprite.y = point.sy;
+        point.sprite!.x = lerp({a: point.sx, b: point.tx, t: t});
+        point.sprite!.y = lerp({a: point.sy, b: point.ty, t: t});
       }
 
+      // Disabling hovering during point animation
       if (hovered) {
-        const hoveredPoint = [...nextMap.values()].find(
-          (p) => p.label === hovered.label && p.imageSrc === hovered.imageSrc
-        );
-        if (hoveredPoint?.sprite) {
-          setHovered({
-            x: hoveredPoint.sprite.x,
-            y: hoveredPoint.sprite.y,
-            label: hoveredPoint.label,
-            imageSrc: hoveredPoint.imageSrc,
-          });
-        }
+        setHovered(null)
       }
 
+      // Animation execution and post-animation variable restoration
       if (rawT < 1) {
         animationFrameRef.current = requestAnimationFrame(animate);
       } else {
-        // Final snap to exact target
         for (const point of nextMap.values()) {
-          if (!point.sprite) continue;
           point.sx = point.tx;
           point.sy = point.ty;
-          point.sprite.x = point.tx;
-          point.sprite.y = point.ty;
+          point.sprite!.x = point.tx;
+          point.sprite!.y = point.ty;
         }
 
         previousPointsRef.current = nextMap;
@@ -1307,6 +1276,7 @@ export function LatentSpace({
       }
     };
 
+    // Kicking off first animation
     animationFrameRef.current = requestAnimationFrame(animate);
 
     return () => {
@@ -1315,14 +1285,14 @@ export function LatentSpace({
         animationFrameRef.current = null;
       }
     };
-  }, [normalizedPoints, durationMs]);
+  }, [normalizedPoints]);
 
   return (
     <div
       style={{
         position: "relative",
-        width,
-        height,
+        width: "100%",
+        height: "100%",
         borderRadius: 12,
         overflow: "hidden",
         background: "#0f1115",
@@ -1334,8 +1304,8 @@ export function LatentSpace({
         <div
           style={{
             position: "absolute",
-            left: Math.min(hovered.x + 14, width - 140),
-            top: Math.min(hovered.y + 14, height - 170),
+            left: Math.min(hovered.x + 14, width - 145),
+            top: Math.min(hovered.y + 14, height - 145),
             width: 120,
             borderRadius: 10,
             background: "rgba(20,20,24,0.96)",
@@ -1353,7 +1323,7 @@ export function LatentSpace({
           {hovered.imageSrc ? (
             <img
               src={hovered.imageSrc}
-              alt={String(hovered.label ?? "point")}
+              alt={String(hovered.label)}
               style={{
                 width: 120,
                 height: 96,

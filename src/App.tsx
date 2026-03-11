@@ -53,9 +53,9 @@ export default function App() {
       ));
   
   const latentPoints = [
-    { id: 0, x: 0.12, y: 0.44, label: 7, imageSrc: "/mnist.png", color: 0xff6b6b, radius: 8 },
-    { id: 1, x: 0.91, y: 0.32, label: 2, imageSrc: "/mnist.png", color: 0x4dabf7, radius: 8 },
-    { id: 2, x: 0.55, y: 0.88, label: 9, imageSrc: "/mnist.png", color: 0x51cf66, radius: 8 },
+    { id: 0, x: 0.12, y: 0.44, label: 7, imageSrc: "/mnist.png", color: 0xff6b6b, radius: 10 },
+    { id: 1, x: 0.91, y: 0.32, label: 2, imageSrc: "/mnist.png", color: 0x4dabf7, radius: 6 },
+    { id: 2, x: 0.55, y: 0.88, label: 9, imageSrc: "/mnist.png", color: 0x51cf66, radius: 6 },
   ];
 
   // Function that updated the model whenever the value of any of the sliders change 
@@ -745,8 +745,8 @@ export default function App() {
             <AppElements.SquarePanel title="Latent Space Projection" subtitle={<AppElements.InfoButton text="Projection of the test set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings"/>} height={410}>
               <AppElements.LatentSpace
                 points={latentPoints}
-                width={650}
-                height={360}
+                width={680}
+                height={380}
                 durationMs={600}
               />
             </AppElements.SquarePanel>
