@@ -1108,6 +1108,7 @@ export function LatentSpace({
 
     let mounted = true;
 
+    // The function that sets up the pixi canvas and other pixi elements
     const setup = async () => {
       const app = new Application();
 
@@ -1118,11 +1119,13 @@ export function LatentSpace({
         antialias: true,
       });
 
+      // If the component was destroyed during the await for the initialization, destroy the pixi app 
       if (!mounted) {
         app.destroy(true);
         return;
       }
 
+      // Attach the pixi canvas to the page element 
       hostRef.current!.appendChild(app.canvas);
       appRef.current = app;
 
@@ -1135,6 +1138,7 @@ export function LatentSpace({
 
     setup();
 
+    // Cleanup that runs after the component unmounts
     return () => {
       mounted = false;
 
@@ -1142,6 +1146,7 @@ export function LatentSpace({
         cancelAnimationFrame(animationFrameRef.current);
       }
 
+      // destroy the pixi app but keep the textures that it uses in case something else is using them too
       if (appRef.current) {
         appRef.current.destroy(true, { children: true, texture: false });
         appRef.current = null;
@@ -1168,6 +1173,7 @@ export function LatentSpace({
 
     if (!app || !container || !pointTexture) return;
 
+    // Cancel old animation when new points arrive
     if (animationFrameRef.current !== null) {
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
@@ -1178,6 +1184,8 @@ export function LatentSpace({
 
     // remove old sprites for points that disappeared
     const nextIds = new Set(normalizedPoints.map((p) => p.id));
+
+    // destroy points that don't exist in the next frame
     for (const [id, oldPoint] of prevMap.entries()) {
       if (!nextIds.has(id) && oldPoint.sprite) {
         container.removeChild(oldPoint.sprite);
@@ -1189,6 +1197,7 @@ export function LatentSpace({
     for (const p of normalizedPoints) {
       const prev = prevMap.get(p.id);
 
+      // if point exists reuse sprite, else create a new one
       let sprite: Sprite;
       if (prev?.sprite) {
         sprite = prev.sprite;
@@ -1224,7 +1233,7 @@ export function LatentSpace({
       }
 
       const radius = p.radius ?? 3;
-      sprite.scale.set(radius / 4); // base texture radius is 4
+      sprite.scale.set(radius / 6); // base texture radius is 6
       sprite.tint = p.color ?? 0xcd5ffc;
 
       nextMap.set(p.id, {
@@ -1237,7 +1246,7 @@ export function LatentSpace({
       });
     }
 
-    // If first render, snap into place
+    // If first render, snap into place instead of interpolating
     if (prevMap.size === 0) {
       for (const point of nextMap.values()) {
         if (!point.sprite) continue;
@@ -1250,13 +1259,18 @@ export function LatentSpace({
       return;
     }
 
+    // measure time passed since the page started
     const start = performance.now();
 
+    // Function that animates point movement
     const animate = (now: number) => {
       const elapsed = now - start;
+
+      // 0 - animation started, 1 - animation complete
       const rawT = Math.min(elapsed / durationMs, 1);
       const t = easeInOutCubic({t: rawT});
 
+      // update point sprite positions to be re-rendered during the next animation request
       for (const point of nextMap.values()) {
         if (!point.sprite) continue;
 
