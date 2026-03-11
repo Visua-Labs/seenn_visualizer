@@ -53,9 +53,9 @@ export default function App() {
       ));
   
   const latentPoints = [
-    { id: 0, x: 0.12, y: 0.44, label: 7, imageSrc: "/mnist.png", color: 0xff6b6b },
-    { id: 1, x: 0.91, y: 0.32, label: 2, imageSrc: "/mnist.png", color: 0x4dabf7 },
-    { id: 2, x: 0.55, y: 0.88, label: 9, imageSrc: "/mnist.png", color: 0x51cf66 },
+    { id: 0, x: 0.12, y: 0.44, label: 7, imageSrc: "/mnist.png", color: 0xff6b6b, radius: 8 },
+    { id: 1, x: 0.91, y: 0.32, label: 2, imageSrc: "/mnist.png", color: 0x4dabf7, radius: 8 },
+    { id: 2, x: 0.55, y: 0.88, label: 9, imageSrc: "/mnist.png", color: 0x51cf66, radius: 8 },
   ];
 
   // Function that updated the model whenever the value of any of the sliders change 
@@ -69,13 +69,6 @@ export default function App() {
         conv2Filters
     ));
   }, [rgb, stride, padding, kernelSize, conv1Filters, conv2Filters]); 
-
-/*
-Next steps:
-- Project the whole test set on 2D using UMAP
-- Project custom input on 2D using UMAP
-- Adapt tf reading of image according to the dataset
-*/
 
   // Handling forward passes on canvas updates
   const handleCanvasUpdate = async (canvas: HTMLCanvasElement) => {
