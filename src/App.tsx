@@ -52,13 +52,14 @@ export default function App() {
         conv2Filters,
       ));
   
-  const latentPoints = [
-    { id: 0, x: 0.12, y: 0.44, label: 7, imageSrc: "/mnist.png", color: 0xff6b6b, radius: 10 },
-    { id: 1, x: 0.91, y: 0.32, label: 2, imageSrc: "/mnist.png", color: 0x4dabf7, radius: 6 },
-    { id: 2, x: 0.55, y: 0.88, label: 9, imageSrc: "/mnist.png", color: 0x51cf66, radius: 6 },
-  ];
-
-  // Function that updated the model whenever the value of any of the sliders change 
+  const [latentPoints, setPoints] = useState<AppElements.LatentPoint[]>([]);
+  // const latentPoints = [
+  //   { id: 0, x: 0.12, y: 0.44, label: 7, imageSrc: "/mnist.png", color: 0xff6b6b, radius: 10 },
+  //   { id: 1, x: 0.91, y: 0.32, label: 2, imageSrc: "/mnist.png", color: 0x4dabf7, radius: 6 },
+  //   { id: 2, x: 0.55, y: 0.88, label: 9, imageSrc: "/mnist.png", color: 0x51cf66, radius: 6 },
+  // ];
+ 
+  // Function that updates the model whenever the value of any of the sliders change 
   useEffect(() => {
     setModel(createConvModel(
         rgb,
@@ -114,9 +115,10 @@ export default function App() {
         setTrainLossData(prev => [...prev, { batch, loss }]);
         setTrainAccData(prev => [...prev, { batch, acc }]);
       },
-      (batch: number, valLoss: number, valAcc: number) => {
+      (batch: number, valLoss: number, valAcc: number, points: AppElements.LatentPoint[]) => {
         setValLossData(prev => [...prev, { batch, valLoss }]);
         setValAccData(prev => [...prev, { batch, valAcc }]);
+        setPoints([...points]);
       },
       rgb,
       stride,

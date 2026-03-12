@@ -957,7 +957,7 @@ export function InfoButton({
 }
 
 // Definition of helper data types for latentSpace component
-type LatentPoint = {
+export type LatentPoint = {
   id: number;
   x: number;
   y: number;
@@ -1236,6 +1236,12 @@ export function LatentSpace({
 
     // If first render, return early to avoid animating non-existing movement
     if (prevMap.size === 0) {
+      for (const point of nextMap.values()) {
+        point.sprite!.x = point.tx;
+        point.sprite!.y = point.ty;
+        point.sx = point.tx;
+        point.sy = point.ty;
+      }
       previousPointsRef.current = nextMap;
       return;
     }
