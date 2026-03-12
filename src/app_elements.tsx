@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Application, Assets, Container, Graphics, Sprite, Texture, } from "pixi.js";
+import { Application, Container, Graphics, Sprite, Texture, } from "pixi.js";
 
 // @ts-ignore
 import { startTraining } from "./model/nn.js";
+import * as tf from '@tensorflow/tfjs';
 
 // Type for slider specifications
 export type SliderSpec = {
@@ -962,7 +963,8 @@ export type LatentPoint = {
   x: number;
   y: number;
   label: string | number;
-  imageSrc: string;
+  imageSrc: tf.Tensor;
+  imageSrcUrl: string;
   color: number;
   radius: number;
 };
@@ -980,7 +982,7 @@ type HoverState = {
   x: number;
   y: number;
   label: string | number;
-  imageSrc: string;
+  imageSrcUrl: string;
 };
 
 type LatentSpaceProps = {
@@ -997,7 +999,7 @@ Interpolation helper function
 
 input:
 - a: source number
-- b: target number
+- b: targprevet number
 - t: timestep representing fraction of movement from on number to the next
 
 output:
@@ -1201,7 +1203,19 @@ export function LatentSpace({
         const baseRadius = 8;
         sprite.scale.set(p.radius/baseRadius)
         sprite.tint = p.color;
-        // sprite.cursor = "pointer";
+
+        // Converting image tensor to data URL
+        const localCanvas = document.createElement('canvas');
+        
+        const processedTensor = tf.tidy(() => {
+          return (p.imageSrc.mul(255)).toInt(); 
+        }) as tf.Tensor3D;
+
+        tf.browser.toPixels(processedTensor, localCanvas).then(() => {
+          const dataUrl = localCanvas.toDataURL();
+          p.imageSrcUrl = dataUrl;
+          processedTensor.dispose();
+        });
 
         // Setting point interactions
         sprite.eventMode = "static";
@@ -1211,7 +1225,7 @@ export function LatentSpace({
             x: sprite.x,
             y: sprite.y,
             label: p.label,
-            imageSrc: p.imageSrc,
+            imageSrcUrl: p.imageSrcUrl,
           });
         });
 
@@ -1326,12 +1340,12 @@ export function LatentSpace({
             alignItems: "center"
           }}
         >
-          {hovered.imageSrc ? (
+          {hovered.imageSrcUrl ? (
             <img
-              src={hovered.imageSrc}
+              src={hovered.imageSrcUrl}
               alt={String(hovered.label)}
               style={{
-                width: 120,
+                width: 96,
                 height: 96,
                 objectFit: "contain",
                 background: "white",

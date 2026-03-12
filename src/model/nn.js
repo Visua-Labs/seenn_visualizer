@@ -72,13 +72,17 @@ let trainingStopped = false;
 // Tracking current state of model
 let currentModel = null;
 
-const labelColors = {
-  0: 0xff0000, // red
-  1: 0x00ff00, // green
-  2: 0x0000ff, // blue
-  3: 0xffff00, // yellow
-  4: 0xff00ff, // magenta
-  5: 0x00ffff, // cyan
+const labelColorsMNIST = {
+  0: 0xff0000, // Red
+  1: 0xff9900, // Orange
+  2: 0xd9ff00, // Chartreuse/Lime
+  3: 0x40ff00, // Green
+  4: 0x00ff80, // Spring Green/Teal
+  5: 0x00ffff, // Cyan/Sky Blue
+  6: 0x0066ff, // Azure/Blue
+  7: 0x6600ff, // Violet/Indigo
+  8: 0xcc00ff, // Magenta/Purple
+  9: 0xff0066  // Rose/Pink
 };
 
 /* 
@@ -256,29 +260,31 @@ async function train(
 
       // Computations at the end of an epoch
       onEpochEnd: async (epoch, logs) => {
+        // console.log(testData.xs.gather(0).arraySync())
         // Test set evaluation and projection
         const testResult = model.evaluate(testData.xs, testData.labels);
-        //const testAccPercent = testResult[1].dataSync()[0] * 100;
+        const testAccPercent = testResult[1].dataSync()[0] * 100;
         
         const testPrediction = model.predict(testData.xs);
-        //const testResults = await testPrediction.array();
+        // const testResults = await testPrediction.array();
 
         const embedding2D = await projectTo2D(testData.xs);
-        console.log("First 5 projected points:", embedding2D.slice(0, 5));
 
         // Updating interface logs/plots at the end of an epoch
         if (onEpochUpdate && !trainingStopped) {
           const labelTensor = testPrediction.argMax(1);
-          const labels = labelTensor.dataSync(); // now labels is an Int32Array of class indices
+          const labels = labelTensor.dataSync();
           labelTensor.dispose();
+
           const points = embedding2D.map((e, i) => ({
             id: i,
             x: e[0],
             y: e[1],
-            label: labels[i] ?? 0,
-            imageSrc: "",
-            color: labelColors[labels[i]],
-            radius: 8
+            label: labels[i],
+            imageSrc: testData.xs.gather(i),
+            imageSrcUrl: "",
+            color: labelColorsMNIST[labels[i]],
+            radius: 6
           }));
           onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc, points);
         }
