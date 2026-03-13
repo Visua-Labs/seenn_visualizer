@@ -1207,7 +1207,7 @@ export function LatentSpace({
         const baseRadius = 8;
         sprite.scale.set(p.radius/baseRadius)
         sprite.tint = p.color;
-        sprite.alpha = 0.8
+        sprite.alpha = 0.7
 
         // Converting image tensor to data URL
         const localCanvas = document.createElement('canvas');

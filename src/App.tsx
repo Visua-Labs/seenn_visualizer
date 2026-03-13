@@ -7,6 +7,15 @@ import { startTraining, resume, setPaused, setStopped, createConvModel } from ".
 import * as AppElements from "./app_elements.tsx";
 import * as tf from '@tensorflow/tfjs';
 
+// For next meeting:
+// - [ ] Custom input on the latent space projection
+// - [ ] Fix activation maps on both rows (for the # of filters)
+// - [ ] Look into the freezing issue (memory leak?)
+// - [ ] Illustrate the forward pass
+// - [ ] Animate the forward pass
+// - [ ] Aesthetics
+
+
 export default function App() {
   // Defining CNN training control and tracking state variables
   const [trainingStarted, setTrainingStarted] = useState(false);
