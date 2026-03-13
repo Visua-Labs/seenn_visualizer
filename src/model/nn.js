@@ -73,16 +73,16 @@ let trainingStopped = false;
 let currentModel = null;
 
 const labelColorsMNIST = {
-  0: 0xff0000, // Red
-  1: 0xff9900, // Orange
-  2: 0xd9ff00, // Chartreuse/Lime
-  3: 0x40ff00, // Green
-  4: 0x00ff80, // Spring Green/Teal
-  5: 0x00ffff, // Cyan/Sky Blue
-  6: 0x0066ff, // Azure/Blue
-  7: 0x6600ff, // Violet/Indigo
-  8: 0xcc00ff, // Magenta/Purple
-  9: 0xff0066  // Rose/Pink
+  0: 0xff6666, // #ff6666
+  1: 0xff9944, // #ff9944
+  2: 0xeeff44, // #eeff44
+  3: 0x66ff44, // #66ff44
+  4: 0x44ffaa, // #44ffaa
+  5: 0x44ffff, // #44ffff
+  6: 0x4499ff, // #4499ff
+  7: 0x9944ff, // #9944ff
+  8: 0xdd44ff, // #dd44ff
+  9: 0xff4499 // #ff4499
 };
 
 /* 

@@ -1048,8 +1048,12 @@ function createCircleTexture({
   app: Application
 }) {
   const g = new Graphics();
-  const radius = 8;
-  g.circle(radius, radius, radius).fill(0xffffff);
+  const radius = 6;
+  //g.circle(radius, radius, radius).fill(0xffffff);
+  const pad = 1;
+  g.circle(radius + pad, radius + pad, radius)
+    .fill(0xffffff)
+    .stroke({ width: 1, color: 0xc7c7c6, alpha: 0.9 });
 
   const texture = app.renderer.generateTexture({
     target: g,
@@ -1203,6 +1207,7 @@ export function LatentSpace({
         const baseRadius = 8;
         sprite.scale.set(p.radius/baseRadius)
         sprite.tint = p.color;
+        sprite.alpha = 0.8
 
         // Converting image tensor to data URL
         const localCanvas = document.createElement('canvas');

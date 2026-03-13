@@ -176,6 +176,7 @@ export default function App() {
       conv1Filters,
       conv2Filters,
     ));
+    setPoints([]);
   }
 
   // // Defining dataset selection state variable
