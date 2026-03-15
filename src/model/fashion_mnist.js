@@ -1,0 +1,102 @@
+import * as tf from '@tensorflow/tfjs';
+
+// Defining helper variables to extract and split images properly
+export const IMAGE_H = 28;
+export const IMAGE_W = 28;
+const IMAGE_SIZE = IMAGE_H * IMAGE_W;
+
+const NUM_CLASSES = 10;
+const NUM_DATASET_ELEMENTS = 70000;
+const NUM_TRAIN_ELEMENTS = 69000;
+
+const FASHION_MNIST_IMAGES_SPRITE_PATH =
+    'https://storage.googleapis.com/learnjs-data/model-builder/fashion_mnist_images.png';
+const FASHION_MNIST_LABELS_PATH =
+    'https://storage.googleapis.com/learnjs-data/model-builder/fashion_mnist_labels_uint8';
+
+export const FASHION_LABELS = [
+  'T-shirt/top', 'Trouser', 'Pullover', 'Dress', 'Coat',
+  'Sandal', 'Shirt', 'Sneaker', 'Bag', 'Ankle boot'
+];
+
+/*
+ A class that fetches the sprited Fashion-MNIST dataset and provide data as TensorFlow Tensors
+*/
+export class FashionMnistData {
+  // Empty constructor
+  constructor() {}
+
+  // Method to load Fashion-MNIST sprited image
+  async load() {
+    const img = new Image();
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Creating promise for loading the big sprite into memory
+    const imgRequest = new Promise((resolve, reject) => {
+      img.crossOrigin = '';
+      img.src = FASHION_MNIST_IMAGES_SPRITE_PATH;
+
+      img.onload = () => {
+        img.width = img.naturalWidth;
+        img.height = img.naturalHeight;
+
+        // Creating memory space for the entire dataset. The number 4 is used because we are readingg the images as Float32 arrays, and Float32 uses 4 bytes of memory each
+        const datasetBytesBuffer = new ArrayBuffer(NUM_DATASET_ELEMENTS * IMAGE_SIZE * 4);
+
+        // Reading the sprite images in chunks
+        const chunkSize = 5000;
+        canvas.width = img.width;
+        canvas.height = chunkSize;
+
+        for (let i = 0; i < NUM_DATASET_ELEMENTS / chunkSize; i++) {
+          
+          // Choosing the chunk of datasetBytesBuffer where we are putting the data 
+          const datasetBytesView = new Float32Array(datasetBytesBuffer, i * IMAGE_SIZE * chunkSize * 4, IMAGE_SIZE * chunkSize);
+          
+          // Drawing images on canvas so we can extract pixels in javascript. This function lets us split the image to draw only what is necessary for the chunk. We use the img, always start horizontally on 0 and vertically we start on i*chunkSize. The clip is img.width wide and chunkSize tall. We past it on canvas at position 0, 0, always drawing on top of what was there before and we keep the same dimensions and aspect ratio of the original chunk, so we paint it on canvas that is img.width wide and chunkSize tall
+          ctx.drawImage(img, 0, i * chunkSize, img.width, chunkSize, 0, 0, img.width, chunkSize);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+          // imageData is a flatten array with the pixels from the canvas and, since the image is grayscale, all channels hold an equal value so we just choose one channel (red) to read
+          for (let j = 0; j < imageData.data.length / 4; j++) {
+            datasetBytesView[j] = imageData.data[j * 4] / 255;
+          }
+        }
+        
+        // Passing the dataset as a Float32 array to thea actual object
+        this.datasetImages = new Float32Array(datasetBytesBuffer);
+
+        resolve();
+      };
+    });
+
+    // Actually fetching images and labels
+    const labelsRequest = fetch(FASHION_MNIST_LABELS_PATH);
+    const [imgResponse, labelsResponse] = await Promise.all([imgRequest, labelsRequest]);
+
+    // Creating the labels' dataset
+    this.datasetLabels = new Uint8Array(await labelsResponse.arrayBuffer());
+
+    // Slicing the the images and labels into train and test sets
+    this.trainImages = this.datasetImages.slice(0, IMAGE_SIZE * NUM_TRAIN_ELEMENTS);
+    this.testImages = this.datasetImages.slice(IMAGE_SIZE * NUM_TRAIN_ELEMENTS);
+
+    this.trainLabels = this.datasetLabels.slice(0, NUM_CLASSES * NUM_TRAIN_ELEMENTS);
+    this.testLabels = this.datasetLabels.slice(NUM_CLASSES * NUM_TRAIN_ELEMENTS);
+  }
+
+  // Get all training data as a data tensor and a labels tensor. It returns a datatensor of shape [numTrainExamples, 28, 28, 1] and a labels tensor of shape [numTrainExamples, 10]
+  getTrainData() {
+    const xs = tf.tensor4d(this.trainImages, [this.trainImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]);
+    const labels = tf.tensor2d(this.trainLabels, [this.trainLabels.length / NUM_CLASSES, NUM_CLASSES]);
+    return {xs, labels};
+  }
+
+  // Get all test data as a data tensor and a labels tensor. It returns a datatensor of shape [numTestExamples, 28, 28, 1] and a labels tensor of shape [numTestExamples, 10]
+  getTestData() {
+    const xs = tf.tensor4d(this.testImages, [this.testImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]);
+    const labels = tf.tensor2d(this.testLabels, [this.testLabels.length / NUM_CLASSES, NUM_CLASSES]);
+    return {xs, labels};
+  }
+}

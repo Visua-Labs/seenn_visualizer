@@ -1,6 +1,7 @@
 import * as tf from '@tensorflow/tfjs';
 import { UMAP } from 'umap-js';
-import {IMAGE_H, IMAGE_W, MnistData} from './data';
+import {IMAGE_H, IMAGE_W, MnistData} from './mnist';
+// import {IMAGE_H, IMAGE_W, FashionMnistData} from './fashion_mnist';
 
 /*
 Creating the convolutional model
