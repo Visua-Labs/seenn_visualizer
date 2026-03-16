@@ -1049,14 +1049,14 @@ function createCircleTexture({
   app: Application
 }) {
   const g = new Graphics();
-  const radius = 6;
-  //g.circle(radius, radius, radius).fill(0xffffff);
+  const radius = 30;
   const pad = 1;
-  g.circle(radius + pad, radius + pad, radius)
-    .fill(0xffffff)
-    .stroke({ width: 1, color: 0xc7c7c6, alpha: 0.9 });
+
+  g.circle(radius + pad, radius + pad, radius).fill(0xffffff)
 
   const texture = app.renderer.generateTexture({
+    resolution: 2,
+    antialias: true,
     target: g,
   });
 
@@ -1234,10 +1234,10 @@ export function LatentSpace({
        
         // Setting point parameters
         sprite.anchor.set(0.5);
-        const baseRadius = 8;
-        sprite.scale.set(p.radius/baseRadius)
+        const baseRadius = 30;
+        sprite.scale.set(p.radius/baseRadius);
         sprite.tint = p.color;
-        sprite.alpha = 0.7
+        sprite.alpha = 0.75
 
         // Converting image tensor to data URL
         const localCanvas = document.createElement('canvas');
@@ -1352,16 +1352,23 @@ export function LatentSpace({
 
     if (normalizedUserPoint === null) return;
 
+    // Removing last user point if another drawing comes
+    if (container.children.length > points.length) {
+      const lastChild = container.children[container.children.length-1];
+      container.removeChild(lastChild);
+      lastChild.destroy();
+    }
+
     // Create point object
     let sprite: Sprite;
     sprite = new Sprite(pointTexture);
       
     // Setting point parameters
     sprite.anchor.set(0.5);
-    const baseRadius = 8;
+    const baseRadius = 30;
     sprite.scale.set(normalizedUserPoint.radius/baseRadius)
     sprite.tint = normalizedUserPoint.color;
-    sprite.alpha = 0.7
+    sprite.alpha = 0.95;
 
     // Converting image tensor to data URL
     const localCanvas = document.createElement('canvas');
@@ -1458,7 +1465,7 @@ export function LatentSpace({
           )}
 
           <div style={{ fontSize: 13, fontWeight: 700 }}>
-            Label: {hovered.label ?? "—"}
+            {userPoint && hovered.id == userPoint.id? "Prediction" : "Label"}: {hovered.label}
           </div>
         </div>
       )}

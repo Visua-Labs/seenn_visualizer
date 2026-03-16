@@ -8,7 +8,6 @@ import * as AppElements from "./app_elements.tsx";
 import * as tf from '@tensorflow/tfjs';
 
 // For next meeting:
-// - [ ] Custom input on the latent space projection
 // - [ ] Fix activation maps on both rows (for the # of filters)
 // - [ ] Look into the freezing issue (memory leak?)
 // - [ ] Illustrate the forward pass
@@ -103,8 +102,8 @@ export default function App() {
         label: predictedValue,
         imageSrc: tensor.gather(0),
         imageSrcUrl: "",
-        color: 0xffffff,
-        radius: 20
+        color: 0xeabaff,
+        radius: 14
       });
     }
 
