@@ -72,6 +72,7 @@ let trainingStopped = false;
 
 // Tracking current state of model
 let currentModel = null;
+let currentMap = null;
 
 const labelColorsMNIST = {
   0: 0xff6666, // #ff6666
@@ -115,25 +116,29 @@ input:
 output:
 - 2D embeddings of the test data
 */
-async function projectTo2D(
+export async function projectTo2D(
   testXs
 ) {
   // Get predictions
   const featureExtractorModel = featureExtractor(currentModel)
   const featureTensor = featureExtractorModel.predict(testXs);
   const featureArray = await featureTensor.array();
-
-  // Run UMAP to 2D
-  const umap = new UMAP({
-    nComponents: 2,
-    nNeighbors: 15,
-    minDist: 0.1
-  });
-  const embedding = umap.fit(featureArray);
-
+  let embedding = null;
+  if (currentMap == null){
+    console.log('UMAP is null')
+    // Run UMAP to 2D
+    const umap = new UMAP({
+      nComponents: 2,
+      nNeighbors: 15,
+      minDist: 0.1
+    });
+    embedding = umap.fit(featureArray);
+    currentMap = umap;
+  }else{
+    embedding = currentMap.transform(featureArray)
   // Clean up tensors
+  }
   featureTensor.dispose();
-
   return embedding;
 }
 
@@ -163,6 +168,7 @@ Updates the stop state for the app
 */
 export function setStopped(value) {
   trainingStopped = value;
+  currentMap = null;
 }
 
 /*

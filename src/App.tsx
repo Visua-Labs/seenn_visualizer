@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 // @ts-ignore
-import { startTraining, resume, setPaused, setStopped, createConvModel } from "./model/nn.js";
+import { startTraining, resume, setPaused, setStopped, createConvModel, projectTo2D } from "./model/nn.js";
 
 import * as AppElements from "./app_elements.tsx";
 import * as tf from '@tensorflow/tfjs';
@@ -62,7 +62,6 @@ export default function App() {
       ));
   
   const [latentPoints, setPoints] = useState<AppElements.LatentPoint[]>([]);
- 
   // Function that updates the model whenever the value of any of the sliders change 
   useEffect(() => {
     setModel(createConvModel(
@@ -90,13 +89,28 @@ export default function App() {
 
     // Computing prediction and syncing GPU and browser data
     const prediction = model?.predict(tensor) as tf.Tensor;
+    const embedding2D = await projectTo2D(tensor);
     const results = await prediction.data();
     const predictedValue = prediction.argMax(1).dataSync()[0];
-
+    console.log(latentPoints)
+    console.log(tensor)
+    setPoints(prev => [
+      ...prev, 
+      {
+      id: prev.length,
+      x: embedding2D[0],
+      y: embedding2D[1],
+      label: predictedValue,
+      imageSrc: tensor.gather(0),
+      imageSrcUrl: "",
+      color: 0xffffff,
+      radius: 6
+    }
+    ]);
     console.log("Predicted Digit:", predictedValue);
 
     // Manual final garbage collection of tensors
-    tensor.dispose();
+    //tensor.dispose();
     prediction.dispose();
   };
 
@@ -112,7 +126,7 @@ export default function App() {
     setValAccData([]);
     
     // Set the model inside App.tsx to null to free space 
-    setModel(null)
+    setModel(null);
     // Start training process and wait (within the function) until it finishes
     await startTraining(
       (batch: number, loss: number, acc: number) => {
