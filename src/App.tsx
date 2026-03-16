@@ -62,6 +62,8 @@ export default function App() {
       ));
   
   const [latentPoints, setPoints] = useState<AppElements.LatentPoint[]>([]);
+  const [userLatentPoint, setUserPoint] = useState<AppElements.LatentPoint | null>(null);
+  
   // Function that updates the model whenever the value of any of the sliders change 
   useEffect(() => {
     setModel(createConvModel(
@@ -77,7 +79,6 @@ export default function App() {
   // Handling forward passes on canvas updates
   const handleCanvasUpdate = async (canvas: HTMLCanvasElement) => {
 
-    console.log(model?.summary())
     // Converts canvas to tensor (MNIST-only for now) in a clean-GPU fashion to make sure the app doesn't crash
     const tensor = tf.tidy(() => {
       return tf.browser.fromPixels(canvas, 1)
@@ -89,28 +90,25 @@ export default function App() {
 
     // Computing prediction and syncing GPU and browser data
     const prediction = model?.predict(tensor) as tf.Tensor;
-    const embedding2D = await projectTo2D(tensor);
     const results = await prediction.data();
     const predictedValue = prediction.argMax(1).dataSync()[0];
-    console.log(latentPoints)
-    console.log(tensor)
-    setPoints(prev => [
-      ...prev, 
-      {
-      id: prev.length,
-      x: embedding2D[0],
-      y: embedding2D[1],
-      label: predictedValue,
-      imageSrc: tensor.gather(0),
-      imageSrcUrl: "",
-      color: 0xffffff,
-      radius: 6
+
+    // Computing projection of user input on the latent space
+    if (latentPoints.length > 0) {
+      const embedding2D = await projectTo2D(tensor);
+      setUserPoint({
+        id: latentPoints.length,
+        x: embedding2D[0][0],
+        y: embedding2D[0][1],
+        label: predictedValue,
+        imageSrc: tensor.gather(0),
+        imageSrcUrl: "",
+        color: 0xffffff,
+        radius: 20
+      });
     }
-    ]);
-    console.log("Predicted Digit:", predictedValue);
 
     // Manual final garbage collection of tensors
-    //tensor.dispose();
     prediction.dispose();
   };
 
@@ -766,6 +764,7 @@ export default function App() {
             <AppElements.SquarePanel title="Latent Space Projection" subtitle={<AppElements.InfoButton text="Projection of the test set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings"/>} height={410}>
               <AppElements.LatentSpace
                 points={latentPoints}
+                userPoint={userLatentPoint}
                 width={680}
                 height={380}
                 durationMs={600}

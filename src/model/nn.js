@@ -124,8 +124,9 @@ export async function projectTo2D(
   const featureTensor = featureExtractorModel.predict(testXs);
   const featureArray = await featureTensor.array();
   let embedding = null;
-  if (currentMap == null){
-    console.log('UMAP is null')
+
+  // UMAP projection for test set
+  if (featureArray.length > 1) {
     // Run UMAP to 2D
     const umap = new UMAP({
       nComponents: 2,
@@ -134,10 +135,13 @@ export async function projectTo2D(
     });
     embedding = umap.fit(featureArray);
     currentMap = umap;
-  }else{
-    embedding = currentMap.transform(featureArray)
-  // Clean up tensors
   }
+  
+  // UMAP projection for user input 
+  else {
+    embedding = currentMap.transform(featureArray)
+  }
+
   featureTensor.dispose();
   return embedding;
 }
@@ -352,7 +356,6 @@ export async function startTraining(
     conv1Filters,
     conv2Filters,
   );
-  model.summary();
 
   // Starting training
   await train(

@@ -987,6 +987,7 @@ type HoverState = {
 
 type LatentSpaceProps = {
   points: LatentPoint[];
+  userPoint: LatentPoint | null;
   width: number;
   height: number;
   padding?: number;
@@ -1068,6 +1069,7 @@ function createCircleTexture({
 */
 export function LatentSpace({
   points,
+  userPoint,
   width,
   height,
   padding = 15,
@@ -1112,6 +1114,34 @@ export function LatentSpace({
       };
     });
   }, [points, width, height, padding]);
+
+  const normalizedUserPoint = useMemo(() => {
+    if (userPoint !== null) {
+      const xs = points.map((p) => p.x);
+      const ys = points.map((p) => p.y);
+
+      const minX = Math.min(...xs);
+      const maxX = Math.max(...xs);
+      const minY = Math.min(...ys);
+      const maxY = Math.max(...ys);
+
+      const spanX = Math.max(maxX - minX, 1e-6);
+      const spanY = Math.max(maxY - minY, 1e-6);
+
+      const tx = padding + ((userPoint.x - minX) / spanX) * (width - 2 * padding);
+      const ty = padding + ((userPoint.y - minY) / spanY) * (height - 2 * padding);
+
+      return {
+        ...userPoint,
+        tx,
+        ty,
+        sx: tx,
+        sy: ty,
+      };
+    }
+
+    return null;
+  }, [userPoint]);
 
   // Create Pixi app once
   useEffect(() => {
@@ -1311,6 +1341,63 @@ export function LatentSpace({
       }
     };
   }, [normalizedPoints]);
+
+  // Render user input point in the latent space
+  useEffect(() => {
+    const app = appRef.current;
+    const container = pointsContainerRef.current;
+    const pointTexture = pointTextureRef.current;
+
+    if (!app || !container || !pointTexture) return;
+
+    if (normalizedUserPoint === null) return;
+
+    // Create point object
+    let sprite: Sprite;
+    sprite = new Sprite(pointTexture);
+      
+    // Setting point parameters
+    sprite.anchor.set(0.5);
+    const baseRadius = 8;
+    sprite.scale.set(normalizedUserPoint.radius/baseRadius)
+    sprite.tint = normalizedUserPoint.color;
+    sprite.alpha = 0.7
+
+    // Converting image tensor to data URL
+    const localCanvas = document.createElement('canvas');
+    
+    const processedTensor = tf.tidy(() => {
+      return (userPoint!.imageSrc.mul(255)).toInt(); 
+    }) as tf.Tensor3D;
+
+    tf.browser.toPixels(processedTensor, localCanvas).then(() => {
+      const dataUrl = localCanvas.toDataURL();
+      normalizedUserPoint.imageSrcUrl = dataUrl;
+      processedTensor.dispose();
+    });
+
+    // Setting point interactions
+    sprite.eventMode = "static";
+    sprite.on("pointerover", () => {
+      setHovered({
+        id: normalizedUserPoint.id,
+        x: sprite.x,
+        y: sprite.y,
+        label: normalizedUserPoint.label,
+        imageSrcUrl: normalizedUserPoint.imageSrcUrl,
+      });
+    });
+
+    sprite.on("pointerout", () => {
+      setHovered(null);
+    });
+    sprite.x = normalizedUserPoint.sx;
+    sprite.y = normalizedUserPoint.sy;
+    container.addChild(sprite);
+
+    return;
+
+  }, [normalizedUserPoint]);
 
   return (
     <div
