@@ -210,10 +210,12 @@ output:
 */
 export function DrawCanvas({
   onExport,
+  setUserPoint, 
   size = 240,
   brushSize = 18,
 }: {
   onExport: (canvas: HTMLCanvasElement) => void;
+  setUserPoint: (p: LatentPoint | null) => void;
   size?: number;
   brushSize?: number;
 }) {
@@ -414,6 +416,8 @@ export function DrawCanvas({
     ctx.restore();
     // Update the previous state to the cleared canvas
     prevState.current = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    // set the user point from canvas to null to remove its embedding from the pixi app
+    setUserPoint(null);
   }
 
   // Canvas and buttons div
@@ -513,14 +517,18 @@ output:
 */
 export function EmptyCanvas({
   size = 240,
+  onExport
 }: {
   size?: number;
+  onExport: (p: LatentPoint | null) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // A function that initializes the canvas when the component is first rendered, making it fully black (blank) and setting lines to be rounded
   useEffect(() => {
     const canvas = canvasRef.current;
+    // set the user point from canvas to null to remove its embedding from the pixi app
+    onExport(null);
     if (!canvas) return;
 
     canvas.width = size;
@@ -975,6 +983,7 @@ type InternalPoint = LatentPoint & {
   tx: number;
   ty: number;
   sprite?: Sprite;
+  strokeSprite?: Sprite;
 };
 
 type HoverState = {
@@ -1038,7 +1047,7 @@ function easeInOutCubic({
 /*
 Creates the circle texture for points with a standard radius
 
--inputs:
+inputs:
 - app: the Pixijs application
 
 -output: the rendered circle texture
@@ -1050,9 +1059,9 @@ function createCircleTexture({
 }) {
   const g = new Graphics();
   const radius = 30;
-  const pad = 1;
+  const pad = 6;
 
-  g.circle(radius + pad, radius + pad, radius).fill(0xffffff)
+  g.circle(radius + pad, radius + pad, radius).fill(0xffffff);
 
   const texture = app.renderer.generateTexture({
     resolution: 2,
@@ -1065,6 +1074,37 @@ function createCircleTexture({
 }
 
 /*
+Creates the stroke texture that will be shown around the points
+
+inputs:
+- app: the Pixijs application
+
+output: the rendered circle texture
+*/
+function createStrokeTexture({
+    app
+  }: {
+    app: Application
+  })
+ {
+  const g = new Graphics();
+  const radius = 30;
+  const strokeWidth = 6;
+  
+  g.circle(radius, radius, radius).fill({ color: 0x000000, alpha: 0 }).stroke({ width: strokeWidth, color: 0xffffff });
+  
+  const texture = app.renderer.generateTexture({ 
+    resolution: 10, 
+    antialias: true, 
+    target: g 
+  });
+
+  g.destroy();
+
+  return texture;
+}
+
+/*
 
 */ 
 export function LatentSpace({
@@ -1072,7 +1112,7 @@ export function LatentSpace({
   userPoint,
   width,
   height,
-  padding = 15,
+  padding = 100,
   durationMs = 500,
   backgroundColor = 0x0f1115,
 }: LatentSpaceProps) {
@@ -1080,6 +1120,7 @@ export function LatentSpace({
   const appRef = useRef<Application | null>(null);
   const pointsContainerRef = useRef<Container | null>(null);
   const pointTextureRef = useRef<Texture | null>(null);
+  const strokeTextureRef = useRef<Texture | null>(null);
 
   const previousPointsRef = useRef<Map<number, InternalPoint>>(new Map());
   const animationFrameRef = useRef<number | null>(null);
@@ -1176,6 +1217,7 @@ export function LatentSpace({
       pointsContainerRef.current = pointsContainer;
 
       pointTextureRef.current = createCircleTexture({app});
+      strokeTextureRef.current = createStrokeTexture({app});
     };
 
     setup();
@@ -1200,8 +1242,9 @@ export function LatentSpace({
     const app = appRef.current;
     const container = pointsContainerRef.current;
     const pointTexture = pointTextureRef.current;
+    const strokeTexture = strokeTextureRef.current;
 
-    if (!app || !container || !pointTexture) return;
+    if (!app || !container || !pointTexture || !strokeTexture) return;
 
     // Cancel old animation when new points arrive
     if (animationFrameRef.current !== null) {
@@ -1215,9 +1258,11 @@ export function LatentSpace({
     // Remove old sprites for points that disappeared
     const nextIds = new Set(normalizedPoints.map((p) => p.id));
     for (const [id, oldPoint] of prevMap.entries()) {
-      if (!nextIds.has(id) && oldPoint.sprite) {
+      if (!nextIds.has(id) && oldPoint.sprite && oldPoint.strokeSprite) {
         container.removeChild(oldPoint.sprite);
+        container.removeChild(oldPoint.strokeSprite);
         oldPoint.sprite.destroy();
+        oldPoint.strokeSprite.destroy();
       }
     }
 
@@ -1227,18 +1272,29 @@ export function LatentSpace({
 
       // If point exists reuse sprite, else create a new one
       let sprite: Sprite;
-      if (prev?.sprite) {
+      let strokeSprite: Sprite;
+      
+      if (prev?.sprite && prev?.strokeSprite) {
         sprite = prev.sprite;
+        strokeSprite = prev.strokeSprite
       } else {
         sprite = new Sprite(pointTexture);
-       
+        strokeSprite = new Sprite(strokeTexture);
+        
         // Setting point parameters
         sprite.anchor.set(0.5);
-        const baseRadius = 30;
-        sprite.scale.set(p.radius/baseRadius);
-        sprite.tint = p.color;
-        sprite.alpha = 0.75
+        strokeSprite.anchor.set(0.5);
 
+        const baseRadius = 30;
+
+        sprite.scale.set(p.radius/baseRadius);
+        strokeSprite.scale.set(p.radius/baseRadius);
+        
+        sprite.tint = p.color;
+
+        sprite.alpha = 0.75;
+        strokeSprite.alpha = 0.4
+        
         // Converting image tensor to data URL
         const localCanvas = document.createElement('canvas');
         
@@ -1269,10 +1325,13 @@ export function LatentSpace({
         });
 
         container.addChild(sprite);
+        container.addChild(strokeSprite);
       }
 
       sprite.x = prev ? prev.sx : p.tx;
       sprite.y = prev ? prev.sy : p.ty;
+      strokeSprite.x = prev ? prev.sx : p.tx;
+      strokeSprite.x = prev ? prev.sy : p.ty;
       nextMap.set(p.id, {
         ...p,
         sx: prev ? prev.sx : p.tx,
@@ -1280,6 +1339,7 @@ export function LatentSpace({
         tx: p.tx,
         ty: p.ty,
         sprite,
+        strokeSprite
       });
     }
 
@@ -1288,6 +1348,8 @@ export function LatentSpace({
       for (const point of nextMap.values()) {
         point.sprite!.x = point.tx;
         point.sprite!.y = point.ty;
+        point.strokeSprite!.x = point.tx;
+        point.strokeSprite!.y = point.ty;
         point.sx = point.tx;
         point.sy = point.ty;
       }
@@ -1308,6 +1370,8 @@ export function LatentSpace({
       for (const point of nextMap.values()) {
         point.sprite!.x = lerp({a: point.sx, b: point.tx, t: t});
         point.sprite!.y = lerp({a: point.sy, b: point.ty, t: t});
+        point.strokeSprite!.x = lerp({a: point.sx, b: point.tx, t: t});
+        point.strokeSprite!.y = lerp({a: point.sy, b: point.ty, t: t});
       }
 
       // Disabling hovering during point animation
@@ -1324,6 +1388,8 @@ export function LatentSpace({
           point.sy = point.ty;
           point.sprite!.x = point.tx;
           point.sprite!.y = point.ty;
+          point.strokeSprite!.x = point.tx;
+          point.strokeSprite!.y = point.ty;
         }
 
         previousPointsRef.current = nextMap;
@@ -1347,28 +1413,53 @@ export function LatentSpace({
     const app = appRef.current;
     const container = pointsContainerRef.current;
     const pointTexture = pointTextureRef.current;
+    const strokeTexture = strokeTextureRef.current;
 
-    if (!app || !container || !pointTexture) return;
+    if (!app || !container || !pointTexture || !strokeTexture) return;
 
-    if (normalizedUserPoint === null) return;
+    // If the point is null then remove its sprite from the embedding space
+    if (normalizedUserPoint === null) {
+      if (container.children.length > 2 * points.length) {
+        const lastChild = container.children[container.children.length - 1];
+        const prevLastChild = container.children[container.children.length - 2];
+        container.removeChild(lastChild);
+        container.removeChild(prevLastChild);
+        lastChild.destroy();
+        prevLastChild.destroy();
+      }
+      return;
+    };
 
     // Removing last user point if another drawing comes
-    if (container.children.length > points.length) {
+    if (container.children.length > 2 * points.length) {
       const lastChild = container.children[container.children.length-1];
+      const prevLastChild = container.children[container.children.length-2];
       container.removeChild(lastChild);
+      container.removeChild(prevLastChild);
       lastChild.destroy();
+      prevLastChild.destroy();
     }
 
     // Create point object
     let sprite: Sprite;
+    let strokeSprite: Sprite;
     sprite = new Sprite(pointTexture);
-      
+    strokeSprite = new Sprite(strokeTexture);
+
     // Setting point parameters
     sprite.anchor.set(0.5);
+    strokeSprite.anchor.set(0.5);
+
     const baseRadius = 30;
+
     sprite.scale.set(normalizedUserPoint.radius/baseRadius)
-    sprite.tint = normalizedUserPoint.color;
-    sprite.alpha = 0.95;
+    strokeSprite.scale.set(normalizedUserPoint.radius/baseRadius)
+
+    sprite.tint = 0x808080;
+    strokeSprite.tint = 0xffffff;
+    
+    sprite.alpha = 0.8;
+    strokeSprite.alpha = 0.95;
 
     // Converting image tensor to data URL
     const localCanvas = document.createElement('canvas');
@@ -1401,8 +1492,10 @@ export function LatentSpace({
     
     sprite.x = normalizedUserPoint.sx;
     sprite.y = normalizedUserPoint.sy;
+    strokeSprite.x = normalizedUserPoint.sx;
+    strokeSprite.y = normalizedUserPoint.sy;
     container.addChild(sprite);
-
+    container.addChild(strokeSprite); 
     return;
 
   }, [normalizedUserPoint]);

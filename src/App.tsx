@@ -401,7 +401,7 @@ export default function App() {
             </AppElements.SquarePanel>
 
             <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} height={287}>
-              {!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} size={240} brushSize={18} /> : <AppElements.EmptyCanvas size={240} />}
+              {!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} size={240} brushSize={18} /> : <AppElements.EmptyCanvas onExport={setUserPoint} size={240} />}
             </AppElements.SquarePanel>
           </div>
 
