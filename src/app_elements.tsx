@@ -1066,7 +1066,7 @@ function createCircleTexture({
 
 /*
 
-*/
+*/ 
 export function LatentSpace({
   points,
   userPoint,
@@ -1113,7 +1113,7 @@ export function LatentSpace({
         sy: ty,
       };
     });
-  }, [points, width, height, padding]);
+  }, [points]);
 
   const normalizedUserPoint = useMemo(() => {
     if (userPoint !== null) {
@@ -1398,6 +1398,7 @@ export function LatentSpace({
     sprite.on("pointerout", () => {
       setHovered(null);
     });
+    
     sprite.x = normalizedUserPoint.sx;
     sprite.y = normalizedUserPoint.sy;
     container.addChild(sprite);

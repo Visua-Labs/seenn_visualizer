@@ -8,11 +8,14 @@ import * as AppElements from "./app_elements.tsx";
 import * as tf from '@tensorflow/tfjs';
 
 // For next meeting:
-// - [ ] Fix activation maps on both rows (for the # of filters)
-// - [ ] Look into the freezing issue (memory leak?)
 // - [ ] Illustrate the forward pass
 // - [ ] Animate the forward pass
-// - [ ] Aesthetics
+// - [ ] Aesthetics:
+// - - [ ] White border to latent points
+// - - [ ] Animate latent points first appearance
+// - - [ ] Make the user point design a bit more special
+// - - [ ] Remove user point on canvas clear
+// - [ ] Integrate Fashion-MNIST
 
 
 export default function App() {
@@ -34,8 +37,8 @@ export default function App() {
       { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
       { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 0 },
       { key: "kernel", label: "Kernel Size", min: 2, max: 7, step: 1, value: 3 },
-      { key: "filters1", label: "Filters in Conv 1", min: 4, max: 16, step: 4, value: 8 },
-      { key: "filters2", label: "Filters in Conv 2", min: 4, max: 16, step: 4, value: 8 },
+      { key: "filters1", label: "Filters in Conv 1", min: 4, max: 16, step: 4, value: 4 },
+      { key: "filters2", label: "Filters in Conv 2", min: 4, max: 16, step: 4, value: 4 },
     ],
   );
   
@@ -46,8 +49,8 @@ export default function App() {
   const stride = getSlider("stride", 1);
   const padding = getSlider("padding", 0);
   const kernelSize = getSlider("kernel", 3);
-  const conv1Filters = getSlider("filters1", 32);
-  const conv2Filters = getSlider("filters2", 16);
+  const conv1Filters = getSlider("filters1", 4);
+  const conv2Filters = getSlider("filters2", 4);
   const rgb = dataset === "cifar-10" || dataset === "imagenet";
   
   // Defining the initial model for forward pass
@@ -453,8 +456,8 @@ export default function App() {
                   alignItems: "center",
                 }}
               >
-                <AppElements.ActivationGrid title="Conv Layer 1" count={32} columns={7} />
-                <AppElements.ActivationGrid title="Conv Layer 2" count={15} columns={7} />
+                <AppElements.ActivationGrid title="Conv Layer 1" count={sliders.find(slider => slider.key === "filters1")?.value} columns={6} />
+                <AppElements.ActivationGrid title="Conv Layer 2" count={sliders.find(slider => slider.key === "filters2")?.value} columns={6} />
               </div>
             </div>
 
@@ -500,8 +503,8 @@ export default function App() {
                   alignItems: "center",
                 }}
               >
-                <AppElements.ActivationGrid title="Conv Layer 1" count={31} columns={6} />
-                <AppElements.ActivationGrid title="Conv Layer 2" count={15} columns={6} />
+                <AppElements.ActivationGrid title="Conv Layer 1" count={sliders.find(slider => slider.key === "filters1")?.value} columns={6} />
+                <AppElements.ActivationGrid title="Conv Layer 2" count={sliders.find(slider => slider.key === "filters2")?.value} columns={6} />
 
                 <div
                   style={{
