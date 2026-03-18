@@ -11,11 +11,8 @@ import * as tf from '@tensorflow/tfjs';
 // - [ ] Illustrate the forward pass
 // - [ ] Animate the forward pass
 // - [ ] Aesthetics:
-// - - [ ] White border to latent points
 // - - [ ] Animate latent points first appearance
-// - - [ ] Make the user point design a bit more special
-// - - [ ] Remove user point on canvas clear
-// - [ ] Integrate Fashion-MNIST
+// - [ ] Create and integrate other datasets
 
 
 export default function App() {
@@ -105,7 +102,7 @@ export default function App() {
         label: predictedValue,
         imageSrc: tensor.gather(0),
         imageSrcUrl: "",
-        color: 0xeabaff,
+        color: 0x999999,
         radius: 14
       });
     }
@@ -144,6 +141,7 @@ export default function App() {
       kernelSize,
       conv1Filters,
       conv2Filters,
+      dataset,
     );
     setTrainingStarted(false);
     setTrainingActive(false);
@@ -351,7 +349,7 @@ export default function App() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "15fr 45fr 40fr",
+            gridTemplateColumns: "15fr 40fr 45fr",
             gap: 16,
             alignItems: "start",
           }}
@@ -456,8 +454,8 @@ export default function App() {
                   alignItems: "center",
                 }}
               >
-                <AppElements.ActivationGrid title="Conv Layer 1" count={sliders.find(slider => slider.key === "filters1")?.value} columns={6} />
-                <AppElements.ActivationGrid title="Conv Layer 2" count={sliders.find(slider => slider.key === "filters2")?.value} columns={6} />
+                <AppElements.ActivationGrid title="Conv Layer 1" count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 2" count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
               </div>
             </div>
 
@@ -503,8 +501,8 @@ export default function App() {
                   alignItems: "center",
                 }}
               >
-                <AppElements.ActivationGrid title="Conv Layer 1" count={sliders.find(slider => slider.key === "filters1")?.value} columns={6} />
-                <AppElements.ActivationGrid title="Conv Layer 2" count={sliders.find(slider => slider.key === "filters2")?.value} columns={6} />
+                <AppElements.ActivationGrid title="Conv Layer 1" count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 2" count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
 
                 <div
                   style={{
@@ -770,6 +768,7 @@ export default function App() {
                 width={680}
                 height={380}
                 durationMs={600}
+                dataset={dataset}
               />
             </AppElements.SquarePanel>
           </div>

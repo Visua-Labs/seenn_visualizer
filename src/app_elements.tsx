@@ -3,7 +3,13 @@ import { Application, Container, Graphics, Sprite, Texture, } from "pixi.js";
 
 // @ts-ignore
 import { startTraining } from "./model/nn.js";
+
+// @ts-ignore
+import { FASHION_LABELS } from "./model/fashion_mnist.js";
+
+// @ts-ignore
 import * as tf from '@tensorflow/tfjs';
+
 
 // Type for slider specifications
 export type SliderSpec = {
@@ -414,9 +420,11 @@ export function DrawCanvas({
     ctx.fillStyle = "black";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.restore();
+
     // Update the previous state to the cleared canvas
     prevState.current = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    // set the user point from canvas to null to remove its embedding from the pixi app
+    
+    // Set the user point from canvas to null to remove its embedding from the pixi app
     setUserPoint(null);
   }
 
@@ -527,7 +535,8 @@ export function EmptyCanvas({
   // A function that initializes the canvas when the component is first rendered, making it fully black (blank) and setting lines to be rounded
   useEffect(() => {
     const canvas = canvasRef.current;
-    // set the user point from canvas to null to remove its embedding from the pixi app
+    
+    // Set the user point from canvas to null to remove its embedding from the pixi app
     onExport(null);
     if (!canvas) return;
 
@@ -1002,6 +1011,7 @@ type LatentSpaceProps = {
   padding?: number;
   durationMs?: number;
   backgroundColor?: number;
+  dataset: string;
 };
 
 /*
@@ -1112,9 +1122,10 @@ export function LatentSpace({
   userPoint,
   width,
   height,
-  padding = 100,
+  padding = 50,
   durationMs = 500,
   backgroundColor = 0x0f1115,
+  dataset="mnist",
 }: LatentSpaceProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const appRef = useRef<Application | null>(null);
@@ -1310,15 +1321,27 @@ export function LatentSpace({
 
         // Setting point interactions
         sprite.eventMode = "static";
-        sprite.on("pointerover", () => {
-          setHovered({
-            id: p.id,
-            x: sprite.x,
-            y: sprite.y,
-            label: p.label,
-            imageSrcUrl: p.imageSrcUrl,
+        if (dataset == "mnist") {
+          sprite.on("pointerover", () => {
+            setHovered({
+              id: p.id,
+              x: sprite.x,
+              y: sprite.y,
+              label: p.label,
+              imageSrcUrl: p.imageSrcUrl,
+            });
           });
-        });
+        } else if(dataset == "fashion-mnist") {
+          sprite.on("pointerover", () => {
+            setHovered({
+              id: p.id,
+              x: sprite.x,
+              y: sprite.y,
+              label: FASHION_LABELS[p.label],
+              imageSrcUrl: p.imageSrcUrl,
+            });
+          });
+        }
 
         sprite.on("pointerout", () => {
           setHovered(null);
@@ -1455,10 +1478,10 @@ export function LatentSpace({
     sprite.scale.set(normalizedUserPoint.radius/baseRadius)
     strokeSprite.scale.set(normalizedUserPoint.radius/baseRadius)
 
-    sprite.tint = 0x808080;
+    sprite.tint = normalizedUserPoint.color;
     strokeSprite.tint = 0xffffff;
     
-    sprite.alpha = 0.8;
+    sprite.alpha = 0.9;
     strokeSprite.alpha = 0.95;
 
     // Converting image tensor to data URL
@@ -1519,7 +1542,7 @@ export function LatentSpace({
             position: "absolute",
             left: Math.min(hovered.x + 14, width - 145),
             top: Math.min(hovered.y + 14, height - 145),
-            width: 120,
+            width: 96,
             borderRadius: 10,
             background: "rgba(20,20,24,0.96)",
             border: "1px solid rgba(255,255,255,0.08)",
@@ -1533,32 +1556,20 @@ export function LatentSpace({
             alignItems: "center"
           }}
         >
-          {hovered.imageSrcUrl ? (
-            <img
-              src={hovered.imageSrcUrl}
-              alt={String(hovered.label)}
-              style={{
-                width: 96,
-                height: 96,
-                objectFit: "contain",
-                background: "white",
-                display: "block",
-                margin: "0 auto 2px auto",
-              }}
-            />
-          ) : (
-            <div
-              style={{
-                width: 96,
-                height: 96,
-                margin: "0 auto 8px auto",
-                borderRadius: 6,
-                background: "rgba(255,255,255,0.06)",
-              }}
-            />
-          )}
+          <img
+            src={hovered.imageSrcUrl}
+            alt={String(hovered.label)}
+            style={{
+              width: 96,
+              height: 96,
+              objectFit: "contain",
+              background: "white",
+              display: "block",
+              margin: "0 auto 2px auto",
+            }}
+          />
 
-          <div style={{ fontSize: 13, fontWeight: 700 }}>
+          <div style={{ fontSize: 13, fontWeight: 700}}>
             {userPoint && hovered.id == userPoint.id? "Prediction" : "Label"}: {hovered.label}
           </div>
         </div>

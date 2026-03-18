@@ -1,7 +1,7 @@
 import * as tf from '@tensorflow/tfjs';
 import { UMAP } from 'umap-js';
 import {IMAGE_H, IMAGE_W, MnistData} from './mnist';
-// import {IMAGE_H, IMAGE_W, FashionMnistData} from './fashion_mnist';
+import {FashionMnistData} from './fashion_mnist';
 
 /*
 Creating the convolutional model
@@ -74,7 +74,7 @@ let trainingStopped = false;
 let currentModel = null;
 let currentMap = null;
 
-const labelColorsMNIST = {
+const labelColors = {
   0: 0xff6666, // #ff6666
   1: 0xff9944, // #ff9944
   2: 0xeeff44, // #eeff44
@@ -130,8 +130,8 @@ export async function projectTo2D(
     // Run UMAP to 2D
     const umap = new UMAP({
       nComponents: 2,
-      nNeighbors: 15,
-      minDist: 0.1
+      nNeighbors: 20,
+      minDist: 0.2
     });
     embedding = umap.fit(featureArray);
     currentMap = umap;
@@ -234,7 +234,7 @@ async function train(
 
   // Data parameters for training
   const batchSize = 320;
-  const validationSplit = 0.15;
+  const validationSplit = 0.1;
   const trainEpochs = 10;
 
   const totalNumBatches = Math.ceil(trainData.xs.shape[0] * (1 - validationSplit) / batchSize) * trainEpochs;
@@ -294,7 +294,7 @@ async function train(
             label: labels[i],
             imageSrc: testData.xs.gather(i),
             imageSrcUrl: "",
-            color: labelColorsMNIST[labels[i]],
+            color: labelColors[labels[i]],
             radius: 6
           }));
           onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc, points);
@@ -308,7 +308,7 @@ async function train(
 }
 
 /*
-Loads the MNIST data, trains the model and plots the loss and accuracy values in the page as training progresses
+Loads the data, trains the model and plots the loss and accuracy values in the page as training progresses
 
 input:
 - onBatchUpdate: callback function to update logs/plots for training loss and accuracy every certain amount of batches
@@ -319,6 +319,7 @@ input:
 - kernelSize: the size of kernels used throughout the convolutional layers
 - conv1Filters: the number of filters forthe first convolutional layer
 - conv2Filters: the number of filters forthe second convolutional layer
+- dataset: the dataset to be used for training and visualization
 
 output:
 - It doesn't have an output, just initializes variables and starts training
@@ -332,6 +333,7 @@ export async function startTraining(
   kernelSize,
   conv1Filters,
   conv2Filters,
+  dataset,
 ) {
   // Initializing model training tracking variables
   trainingStopped = false;
@@ -344,7 +346,11 @@ export async function startTraining(
   
   // Getting data
   let data;
-  data = new MnistData();
+  if (dataset == "mnist"){
+    data = new MnistData();
+  } else {
+    data = new FashionMnistData();
+  }
   await data.load();
 
   // Creating model

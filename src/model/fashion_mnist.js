@@ -7,7 +7,7 @@ const IMAGE_SIZE = IMAGE_H * IMAGE_W;
 
 const NUM_CLASSES = 10;
 const NUM_DATASET_ELEMENTS = 70000;
-const NUM_TRAIN_ELEMENTS = 69000;
+const NUM_TRAIN_ELEMENTS = 69500;
 
 const FASHION_MNIST_IMAGES_SPRITE_PATH =
     'https://storage.googleapis.com/learnjs-data/model-builder/fashion_mnist_images.png';
