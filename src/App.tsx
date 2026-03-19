@@ -62,6 +62,8 @@ export default function App() {
   
   const [latentPoints, setPoints] = useState<AppElements.LatentPoint[]>([]);
   const [userLatentPoint, setUserPoint] = useState<AppElements.LatentPoint | null>(null);
+
+  const [activationsUser, setActivationsUser] = useState<tf.Tensor[]>([]);
   
   // Function that updates the model whenever the value of any of the sliders change 
   useEffect(() => {
@@ -87,11 +89,24 @@ export default function App() {
         .expandDims(0);
     });
 
+    // Getting activations
+    const outputs: tf.SymbolicTensor[] = [
+      model!.getLayer("conv1").output as tf.SymbolicTensor,
+      model!.getLayer("conv2").output as tf.SymbolicTensor,
+      model!.getLayer("dense1").output as tf.SymbolicTensor,
+      model!.getLayer("dense2").output as tf.SymbolicTensor,
+    ]
+    const activationModel = tf.model({
+      inputs: model!.inputs,
+      outputs: outputs
+    });
+    setActivationsUser(activationModel.predict(tensor) as tf.Tensor[])
+    
     // Computing prediction and syncing GPU and browser data
     const prediction = model?.predict(tensor) as tf.Tensor;
     const results = await prediction.data();
     const predictedValue = prediction.argMax(1).dataSync()[0];
-
+    
     // Computing projection of user input on the latent space
     if (latentPoints.length > 0) {
       const embedding2D = await projectTo2D(tensor);
@@ -454,8 +469,8 @@ export default function App() {
                   alignItems: "center",
                 }}
               >
-                <AppElements.ActivationGrid title="Conv Layer 1" count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
-                <AppElements.ActivationGrid title="Conv Layer 2" count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 1" activations={activationsUser.slice(0, 1)} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 2" activations={activationsUser.slice(0, 1)} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
               </div>
             </div>
 
@@ -501,8 +516,8 @@ export default function App() {
                   alignItems: "center",
                 }}
               >
-                <AppElements.ActivationGrid title="Conv Layer 1" count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
-                <AppElements.ActivationGrid title="Conv Layer 2" count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 1" activations={activationsUser.slice(0, 1)} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 2" activations={activationsUser.slice(1, 2)} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
 
                 <div
                   style={{

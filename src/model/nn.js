@@ -27,16 +27,19 @@ export function createConvModel(
 ) {
   const model = tf.sequential();
   model.add(tf.layers.zeroPadding2d({
+    name: "padding1",
     inputShape: [IMAGE_H, IMAGE_W, rgb? 3 : 1],
     padding: padding
   }))
   model.add(tf.layers.conv2d({
+    name: "conv1",
     kernelSize: kernelSize,
     filters: conv1Filters,
     activation: 'relu',
     strides: stride,
   }));
   model.add(tf.layers.maxPooling2d({
+    name: "maxpool1",
     poolSize: 2,
     strides: 2
   }));
@@ -44,21 +47,25 @@ export function createConvModel(
     padding: padding
   }))
   model.add(tf.layers.conv2d({
+    name: "conv2",
     kernelSize: kernelSize,
     filters: conv2Filters,
     activation: 'relu',
     strides: stride
   }));
   model.add(tf.layers.maxPooling2d({
+    name: "maxpool2",
     poolSize: 2,
     strides: 2
   }));
   model.add(tf.layers.flatten({}));
   model.add(tf.layers.dense({
+    name: "dense1",
     units: 64,
     activation: 'relu'
   }));
   model.add(tf.layers.dense({
+    name: "dense2",
     units: 10,
     activation: 'softmax'
   }));

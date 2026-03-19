@@ -731,6 +731,7 @@ Creates the activation map grid for convolutional layer interpretability
 
 input:
 - title: the identifier of the layer
+- activations: the array of tensors with the activations to be visualized
 - count: the number of filters within that layer
 - columns: the number of columns of the grid
 
@@ -739,13 +740,47 @@ output:
 */
 export function ActivationGrid({
   title,
+  activations,
   count = 24,
   columns = 3,
 }: {
   title: string;
+  activations: tf.Tensor[];
   count?: number;
   columns?: number;
 }) {
+  const [filterActivations, setFilterActivations] = useState<string[]>([])
+
+  useEffect(() => {
+    if (activations.length == 0) return;
+
+    const squeezedTensor = activations[0].squeeze([0]);
+    const channelsArray = tf.unstack(squeezedTensor, 2);
+    channelsArray.forEach((activationTensor, index) => {
+      // Converting image tensor to data URL
+      const localCanvas = document.createElement('canvas');
+      
+      const processedTensor = tf.tidy(() => {
+        const min = activationTensor.min();
+        const max = activationTensor.max();
+        const range = max.sub(min).add(tf.scalar(1e-7));
+        return (activationTensor.sub(min).div(range)).mul(255).toInt();
+      }) as tf.Tensor3D;
+
+      let filterActivationsAux: string[] = []
+      tf.browser.toPixels(processedTensor, localCanvas).then(() => {
+        const dataUrl = localCanvas.toDataURL();
+        filterActivationsAux.push(dataUrl);
+        processedTensor.dispose();
+      });
+
+      setFilterActivations(filterActivationsAux);
+    });
+  }, [activations]);
+
+  console.log(activations);
+  console.log(filterActivations);
+  
   return (
     <div
       style={{
@@ -793,7 +828,18 @@ export function ActivationGrid({
                 background: "rgba(255,255,255,0.05)",
               }}
               title={`Filter ${i + 1}`}
-            />
+            >
+              <img
+                src={filterActivations[i]}
+                alt={`Filter ${i} Activation Map`}
+                style={{
+                  objectFit: "contain",
+                  background: "white",
+                  display: "block",
+                  margin: "0 auto 2px auto",
+                }}
+              />
+            </div>
           );
         })}
       </div>
