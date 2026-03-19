@@ -754,28 +754,43 @@ export function ActivationGrid({
   useEffect(() => {
     if (activations.length == 0) return;
 
-    const squeezedTensor = activations[0].squeeze([0]);
-    const channelsArray = tf.unstack(squeezedTensor, 2);
-    channelsArray.forEach((activationTensor, index) => {
-      // Converting image tensor to data URL
-      const localCanvas = document.createElement('canvas');
-      
-      const processedTensor = tf.tidy(() => {
-        const min = activationTensor.min();
-        const max = activationTensor.max();
-        const range = max.sub(min).add(tf.scalar(1e-7));
-        return (activationTensor.sub(min).div(range)).mul(255).toInt();
-      }) as tf.Tensor3D;
+    const processActivations = async () => {
+      // Squeezing batch dimension and unstacking channels
+      const squeezedTensor = activations[0].squeeze([0]);
+      const channelsArray = tf.unstack(squeezedTensor, 2);
 
-      let filterActivationsAux: string[] = []
-      tf.browser.toPixels(processedTensor, localCanvas).then(() => {
+      // Mapping each tensor processing step into an array of promises
+      const promises = channelsArray.map(async (activationTensor) => {
+        const localCanvas = document.createElement("canvas");
+
+        const processedTensor = tf.tidy(() => {
+          const min = activationTensor.min();
+          const max = activationTensor.max();
+          const range = max.sub(min).add(tf.scalar(1e-7));
+          return activationTensor.sub(min).div(range).mul(255).toInt() as tf.Tensor2D;
+        });
+
+        // Waiting for the pixels to be drawn to the canvas
+        await tf.browser.toPixels(processedTensor, localCanvas);
         const dataUrl = localCanvas.toDataURL();
-        filterActivationsAux.push(dataUrl);
+
+        // Cleaning up individual tensors
         processedTensor.dispose();
+        activationTensor.dispose();
+
+        return dataUrl;
       });
 
-      setFilterActivations(filterActivationsAux);
-    });
+      // Wait for ALL canvases to finish rendering
+      const urls = await Promise.all(promises);
+      setFilterActivations(urls);
+
+      // Cleaning up individual tensor
+      squeezedTensor.dispose();
+    };
+
+    processActivations();
+    return;
   }, [activations]);
 
   console.log(activations);
@@ -829,16 +844,20 @@ export function ActivationGrid({
               }}
               title={`Filter ${i + 1}`}
             >
-              <img
-                src={filterActivations[i]}
-                alt={`Filter ${i} Activation Map`}
-                style={{
-                  objectFit: "contain",
-                  background: "white",
-                  display: "block",
-                  margin: "0 auto 2px auto",
-                }}
-              />
+              {filterActivations[i] && (
+                <img
+                  src={filterActivations[i]}
+                  alt={`Filter ${i} Activation Map`}
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    borderRadius: 8,
+                    objectFit: "cover",
+                    background: "white",
+                    display: "block",
+                  }}
+                />
+              )}
             </div>
           );
         })}
