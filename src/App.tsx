@@ -8,7 +8,8 @@ import * as AppElements from "./app_elements.tsx";
 import * as tf from '@tensorflow/tfjs';
 
 // For next meeting:
-// - [ ] Illustrate the forward pass
+// - [ ] Implement the filter interpretability pipeline
+// - [ ] Show FC layer activations
 // - [ ] Animate the forward pass
 // - [ ] Aesthetics:
 // - - [ ] Animate latent points first appearance
@@ -414,7 +415,7 @@ export default function App() {
             </AppElements.SquarePanel>
 
             <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} height={287}>
-              {!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} size={240} brushSize={18} /> : <AppElements.EmptyCanvas onExport={setUserPoint} size={240} />}
+              {!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />}
             </AppElements.SquarePanel>
           </div>
 

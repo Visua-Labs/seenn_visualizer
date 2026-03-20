@@ -216,12 +216,14 @@ output:
 */
 export function DrawCanvas({
   onExport,
-  setUserPoint, 
+  setUserPoint,
+  setActivationsUser,
   size = 240,
   brushSize = 18,
 }: {
   onExport: (canvas: HTMLCanvasElement) => void;
   setUserPoint: (p: LatentPoint | null) => void;
+  setActivationsUser: (tensors: tf.Tensor[]) => void;
   size?: number;
   brushSize?: number;
 }) {
@@ -426,6 +428,7 @@ export function DrawCanvas({
     
     // Set the user point from canvas to null to remove its embedding from the pixi app
     setUserPoint(null);
+    setActivationsUser([]);
   }
 
   // Canvas and buttons div
@@ -525,10 +528,12 @@ output:
 */
 export function EmptyCanvas({
   size = 240,
-  onExport
+  setUserPoint,
+  setActivationsUser,
 }: {
   size?: number;
-  onExport: (p: LatentPoint | null) => void;
+  setUserPoint: (p: LatentPoint | null) => void;
+  setActivationsUser: (tensors: tf.Tensor[]) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -537,7 +542,8 @@ export function EmptyCanvas({
     const canvas = canvasRef.current;
     
     // Set the user point from canvas to null to remove its embedding from the pixi app
-    onExport(null);
+    setUserPoint(null);
+    setActivationsUser([]);
     if (!canvas) return;
 
     canvas.width = size;
@@ -792,9 +798,6 @@ export function ActivationGrid({
     processActivations();
     return;
   }, [activations]);
-
-  console.log(activations);
-  console.log(filterActivations);
   
   return (
     <div
