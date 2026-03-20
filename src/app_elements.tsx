@@ -758,7 +758,10 @@ export function ActivationGrid({
   const [filterActivations, setFilterActivations] = useState<string[]>([])
 
   useEffect(() => {
-    if (activations.length == 0) return;
+    if (activations.length == 0) {
+      setFilterActivations([]);
+      return;
+    }
 
     const processActivations = async () => {
       // Squeezing batch dimension and unstacking channels
@@ -847,7 +850,7 @@ export function ActivationGrid({
               }}
               title={`Filter ${i + 1}`}
             >
-              {filterActivations[i] && (
+              {filterActivations.length > 0 && (
                 <img
                   src={filterActivations[i]}
                   alt={`Filter ${i} Activation Map`}
@@ -874,7 +877,6 @@ Creates the fully-connected layer grid, designed for interpretability only when 
 
 input:
 - title: the identifier of the layer
-- values: an array of activation values to determine the intesity of the color for each neuron
 - count: the number of neurons within that layer
 - rowsPerColumn: the maximum number rows we can have on a column for the layer
 
@@ -883,16 +885,48 @@ output:
 */
 export function FCGrid({
   title,
-  values,
+  fcActivations,
   count = 64,
   rowsPerColumn = 16,
 }: {
   title: string;
-  values: number[];
+  fcActivations: tf.Tensor[];
   count?: number;
   rowsPerColumn?: number;
 }) {
   const cols = Math.ceil(count / rowsPerColumn);
+  const [fcFilterActivations, setFcFilterActivations] = useState<number[]>([])
+
+  useEffect(() => {
+    if (fcActivations.length == 0) {
+      setFcFilterActivations(Array(count).fill(1/count));
+      return;
+    }
+
+    const processActivations = async () => {
+      
+      // Squeezing batch dimension and normalizing tensor to get the values
+      const squeezedTensor = fcActivations[0].squeeze([0]);
+      
+      const processedTensor = tf.tidy(() => {
+        const min = squeezedTensor.min();
+        const max = squeezedTensor.max();
+        const range = max.sub(min).add(tf.scalar(1e-7));
+        return squeezedTensor.sub(min).div(range) as tf.Tensor;
+      });
+
+      setFcFilterActivations(Array.from(processedTensor.toFloat().dataSync()));
+
+      // Cleaning up individual tensors
+      processedTensor.dispose();
+      squeezedTensor.dispose();
+
+      return;
+    }
+
+    processActivations();
+    return;
+  }, [fcActivations]);
 
   return (
     <div
@@ -927,7 +961,7 @@ export function FCGrid({
         }}
       >
         {/* Inline function to create grid of elements. Every element has a special square for it with a label indicating the neuron number and the activation intensity of that neuron. */}
-        {values.map((v, i) => {
+        {fcFilterActivations.map((v, i) => {
           const bg = `rgba(255,255,255,${v+0.02})`;
 
           const col = Math.floor(i / rowsPerColumn);
@@ -944,7 +978,7 @@ export function FCGrid({
                 background: bg,
                 borderRadius: 1,
               }}
-              title={`Neuron ${i + 1}: ${v.toFixed(3)}`}
+              title={`Neuron ${i}: ${v.toFixed(3)}`}
             />
           );
         })}

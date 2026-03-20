@@ -97,10 +97,12 @@ export default function App() {
       model!.getLayer("dense1").output as tf.SymbolicTensor,
       model!.getLayer("dense2").output as tf.SymbolicTensor,
     ]
+    
     const activationModel = tf.model({
       inputs: model!.inputs,
       outputs: outputs
     });
+
     setActivationsUser(activationModel.predict(tensor) as tf.Tensor[])
     
     // Computing prediction and syncing GPU and browser data
@@ -528,8 +530,8 @@ export default function App() {
                     alignItems: "center",
                   }}
                 >
-                  <AppElements.FCGrid title="FC Layer 1" values={Array.from({ length: 64 }, () => 1/64)} count={64} />
-                  <AppElements.FCGrid title="FC Layer 2" values={Array.from({ length: 10 }, () => 1/10)} count={10} rowsPerColumn={10} />
+                  <AppElements.FCGrid title="FC Layer 1" fcActivations={activationsUser.slice(2, 3)} count={64} />
+                  <AppElements.FCGrid title="FC Layer 2" fcActivations={activationsUser.slice(3, 4)} count={10} rowsPerColumn={10} />
                 </div>
               </div>
             </div>
