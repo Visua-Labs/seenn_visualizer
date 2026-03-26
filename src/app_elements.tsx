@@ -815,7 +815,7 @@ export function ActivationGrid({
         display: "flex",
         flexDirection: "column",
         gap: 10,
-        minWidth: 200,
+        minWidth: 150,
       }}
     >
       <div 

@@ -25,9 +25,6 @@ export const CIFAR_LABELS = [
   "dog", "frog", "horse", "ship", "truck"
 ]
 
-// Comment on everything
-// Add user data handling (preprocess in model or handle canvas update: resize, repl channels)
-// Think if we need imagenet
 /*
   A class that fetches the CIFAR-10 datasets in bytes and provides data as TensorFlow Tensors
 */

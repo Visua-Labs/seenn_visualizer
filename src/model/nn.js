@@ -161,7 +161,6 @@ export async function projectTo2D(
   }
 
   featureTensor.dispose();
-  featureExtractorModel.dispose();
   return embedding;
 }
 
@@ -310,10 +309,10 @@ async function train(
 
         // Updating interface logs/plots at the end of an epoch
         if (onEpochUpdate && !trainingStopped) {
-          const labelTensor = testPrediction.argMax(1);
+          const labelTensor = testData.labels.argMax(1);
           const labels = labelTensor.dataSync();
           labelTensor.dispose();
-          
+
           const points = embedding2D.map((e, i) => ({
             id: i,
             x: e[0],

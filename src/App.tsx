@@ -9,12 +9,10 @@ import * as tf from '@tensorflow/tfjs';
 
 // For next meeting:
 // - [ ] Implement the filter interpretability pipeline
-// - [ ] Show FC layer activations
 // - [ ] Animate the forward pass
 // - [ ] Aesthetics:
 // - - [ ] Animate latent points first appearance
 // - [ ] Create and integrate other datasets
-
 
 export default function App() {
   // Defining CNN training control and tracking state variables
