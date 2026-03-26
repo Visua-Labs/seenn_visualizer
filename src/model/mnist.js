@@ -15,7 +15,7 @@ const MNIST_LABELS_PATH =
     'https://storage.googleapis.com/learnjs-data/model-builder/mnist_labels_uint8';
 
 /*
- A class that fetches the sprited MNIST dataset and provide data as TensorFlow Tensors
+  A class that fetches the sprited MNIST dataset and provide data as TensorFlow Tensors
 */
 export class MnistData {
   // Empty constructor
@@ -83,15 +83,27 @@ export class MnistData {
 
   // Get all training data as a data tensor and a labels tensor. It returns a datatensor of shape [numTrainExamples, 28, 28, 1] and a labels tensor of shape [numTrainExamples, 10]
   getTrainData() {
-    const xs = tf.tensor4d(this.trainImages, [this.trainImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]);
-    const labels = tf.tensor2d(this.trainLabels, [this.trainLabels.length / NUM_CLASSES, NUM_CLASSES]);
+    const xs = tf.tensor4d(
+      this.trainImages, 
+      [this.trainImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]
+    );
+    const labels = tf.tensor2d(
+      this.trainLabels, 
+      [this.trainLabels.length / NUM_CLASSES, NUM_CLASSES]
+    );
     return {xs, labels};
   }
 
   // Get all test data as a data tensor and a labels tensor. It returns a datatensor of shape [numTestExamples, 28, 28, 1] and a labels tensor of shape [numTestExamples, 10]
   getTestData() {
-    const xs = tf.tensor4d(this.testImages, [this.testImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]);
-    const labels = tf.tensor2d(this.testLabels, [this.testLabels.length / NUM_CLASSES, NUM_CLASSES]);
+    const xs = tf.tensor4d(
+      this.testImages, 
+      [this.testImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]
+    );
+    const labels = tf.tensor2d(
+      this.testLabels, 
+      [this.testLabels.length / NUM_CLASSES, NUM_CLASSES]
+    );
     return {xs, labels};
   }
 }

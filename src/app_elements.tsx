@@ -2,10 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Application, Container, Graphics, Sprite, Texture, } from "pixi.js";
 
 // @ts-ignore
-import { startTraining } from "./model/nn.js";
+// import { startTraining } from "./model/nn.js";
 
 // @ts-ignore
 import { FASHION_LABELS } from "./model/fashion_mnist.js";
+
+// @ts-ignore
+import { CIFAR_LABELS } from "./model/cifar10.js";
 
 // @ts-ignore
 import * as tf from '@tensorflow/tfjs';
@@ -1443,7 +1446,18 @@ export function LatentSpace({
               imageSrcUrl: p.imageSrcUrl,
             });
           });
+        } else if(dataset == "cifar-10") {
+          sprite.on("pointerover", () => {
+            setHovered({
+              id: p.id,
+              x: sprite.x,
+              y: sprite.y,
+              label: CIFAR_LABELS[p.label],
+              imageSrcUrl: p.imageSrcUrl,
+            });
+          });
         }
+
 
         sprite.on("pointerout", () => {
           setHovered(null);

@@ -59,6 +59,7 @@ export default function App() {
         kernelSize,
         conv1Filters,
         conv2Filters,
+        dataset
       ));
   
   const [latentPoints, setPoints] = useState<AppElements.LatentPoint[]>([]);
@@ -74,7 +75,8 @@ export default function App() {
         padding,
         kernelSize,
         conv1Filters,
-        conv2Filters
+        conv2Filters, 
+        dataset
     ));
   }, [rgb, stride, padding, kernelSize, conv1Filters, conv2Filters]); 
 
@@ -151,7 +153,11 @@ export default function App() {
       (batch: number, valLoss: number, valAcc: number, points: AppElements.LatentPoint[]) => {
         setValLossData(prev => [...prev, { batch, valLoss }]);
         setValAccData(prev => [...prev, { batch, valAcc }]);
-        setPoints([...points]);
+        setPoints(prev => {
+          // Explicitly free GPU memory
+          prev.forEach(p => p.imageSrc?.dispose());
+          return [...points];
+        });
       },
       rgb,
       stride,
@@ -214,8 +220,10 @@ export default function App() {
       kernelSize,
       conv1Filters,
       conv2Filters,
+      dataset
     ));
     setPoints([]);
+    setUserPoint(null);
   }
 
   // // Defining dataset selection state variable

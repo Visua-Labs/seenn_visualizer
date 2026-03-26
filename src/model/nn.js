@@ -1,8 +1,8 @@
 import * as tf from '@tensorflow/tfjs';
 import { UMAP } from 'umap-js';
-import {IMAGE_H, IMAGE_W, MnistData} from './mnist';
-import {FashionMnistData} from './fashion_mnist';
-
+import { IMAGE_H as IMAGE_H_28, IMAGE_W as IMAGE_W_28, MnistData } from './mnist';
+import { FashionMnistData } from './fashion_mnist';
+import { IMAGE_H as IMAGE_H_32, IMAGE_W as IMAGE_W_32, CifarData } from './cifar10'; 
 /*
 Creating the convolutional model
 
@@ -24,11 +24,12 @@ export function createConvModel(
   kernelSize = 3,
   conv1Filters = 32,
   conv2Filters = 16,
+  dataset = "mnist"
 ) {
   const model = tf.sequential();
   model.add(tf.layers.zeroPadding2d({
     name: "padding1",
-    inputShape: [IMAGE_H, IMAGE_W, rgb? 3 : 1],
+    inputShape: [IMAGE_SIZES[dataset][0], IMAGE_SIZES[dataset][1], rgb? 3 : 1],
     padding: padding
   }))
   model.add(tf.layers.conv2d({
@@ -94,6 +95,12 @@ const labelColors = {
   9: 0xff4499 // #ff4499
 };
 
+const IMAGE_SIZES = {
+  "mnist": [IMAGE_H_28, IMAGE_W_28],
+  "fashion-mnist": [IMAGE_H_28, IMAGE_W_28], 
+  "cifar-10": [IMAGE_H_32, IMAGE_W_32],
+  "imagenet": [IMAGE_H_32, IMAGE_W_32]
+}
 /* 
 Getting feature etxtraction part of a model
 
@@ -128,7 +135,11 @@ export async function projectTo2D(
 ) {
   // Get predictions
   const featureExtractorModel = featureExtractor(currentModel)
-  const featureTensor = featureExtractorModel.predict(testXs);
+  const featureTensor = tf.tidy(() => 
+    {
+     return featureExtractorModel.predict(testXs)
+    }
+);
   const featureArray = await featureTensor.array();
   let embedding = null;
 
@@ -150,6 +161,7 @@ export async function projectTo2D(
   }
 
   featureTensor.dispose();
+  featureExtractorModel.dispose();
   return embedding;
 }
 
@@ -240,7 +252,13 @@ async function train(
   const testData = data.getTestData();
 
   // Data parameters for training
-  const batchSize = 320;
+  // The batch size is set to be smaller for rgb data
+  let batchSize;
+  if (model.layers[1].inputSpec[0].axes[3] == 1){
+    batchSize = 320;
+  } else {
+    batchSize = 128;
+  }
   const validationSplit = 0.1;
   const trainEpochs = 10;
 
@@ -283,7 +301,9 @@ async function train(
         const testResult = model.evaluate(testData.xs, testData.labels);
         const testAccPercent = testResult[1].dataSync()[0] * 100;
         
-        const testPrediction = model.predict(testData.xs);
+        const testPrediction = tf.tidy(() => {
+          return model.predict(testData.xs)
+        });
         // const testResults = await testPrediction.array();
 
         const embedding2D = await projectTo2D(testData.xs);
@@ -293,7 +313,7 @@ async function train(
           const labelTensor = testPrediction.argMax(1);
           const labels = labelTensor.dataSync();
           labelTensor.dispose();
-
+          
           const points = embedding2D.map((e, i) => ({
             id: i,
             x: e[0],
@@ -307,6 +327,7 @@ async function train(
           onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc, points);
         }
         testPrediction.dispose()
+        testResult.forEach(t => t.dispose());
         await tf.nextFrame();
       }
     }
@@ -355,11 +376,13 @@ export async function startTraining(
   let data;
   if (dataset == "mnist"){
     data = new MnistData();
-  } else {
+  } else if (dataset == "fashion-mnist"){
     data = new FashionMnistData();
+  } else {
+    data = new CifarData();
   }
   await data.load();
-
+  console.log(data)
   // Creating model
   const model = createConvModel(
     rgb,
@@ -368,6 +391,7 @@ export async function startTraining(
     kernelSize,
     conv1Filters,
     conv2Filters,
+    dataset
   );
 
   // Starting training
