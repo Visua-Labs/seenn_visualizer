@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Application, Container, Graphics, Sprite, Texture, } from "pixi.js";
 
 // @ts-ignore
-// import { startTraining } from "./model/nn.js";
+import { NOT_MNIST_LABELS } from "./model/notMNIST.js";
 
 // @ts-ignore
 import { FASHION_LABELS } from "./model/fashion_mnist.js";
@@ -647,7 +647,7 @@ export function EmptyCanvas({
 }
 
 // type created to keep track of dataset selection
-export type DatasetKey = "mnist" | "fashion-mnist" | "cifar-10" | "imagenet";
+export type DatasetKey = "mnist" | "fashion-mnist" | "cifar-10" | "notMNIST";
 
 /*
 Creates a button for dataset selection, so that users can decide what dataset to train the model on
@@ -1456,8 +1456,17 @@ export function LatentSpace({
               imageSrcUrl: p.imageSrcUrl,
             });
           });
+        } else {
+          sprite.on("pointerover", () => {
+            setHovered({
+              id: p.id,
+              x: sprite.x,
+              y: sprite.y,
+              label: NOT_MNIST_LABELS[p.label],
+              imageSrcUrl: p.imageSrcUrl,
+            });
+          });
         }
-
 
         sprite.on("pointerout", () => {
           setHovered(null);

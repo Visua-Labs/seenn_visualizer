@@ -47,7 +47,7 @@ export default function App() {
   const kernelSize = getSlider("kernel", 3);
   const conv1Filters = getSlider("filters1", 4);
   const conv2Filters = getSlider("filters2", 4);
-  const rgb = dataset === "cifar-10" || dataset === "imagenet";
+  const rgb = dataset === "cifar-10";
   
   // Defining the initial model for forward pass
   const [model, setModel] = useState<tf.LayersModel | null>(createConvModel(
@@ -407,17 +407,17 @@ export default function App() {
                 />
                 <AppElements.DatasetTile
                   training={trainingStopped}
+                  label="notMNIST"
+                  imageSrc="/notMNIST.png"
+                  selected={dataset === "notMNIST"}
+                  onClick={() => setDataset("notMNIST")}
+                />
+                <AppElements.DatasetTile
+                  training={trainingStopped}
                   label="CIFAR-10"
                   imageSrc="/cifar10.png"
                   selected={dataset === "cifar-10"}
                   onClick={() => setDataset("cifar-10")}
-                />
-                <AppElements.DatasetTile
-                  training={trainingStopped}
-                  label="ImageNet"
-                  imageSrc="/imagenet.png"
-                  selected={dataset === "imagenet"}
-                  onClick={() => setDataset("imagenet")}
                 />
               </div>
             </AppElements.SquarePanel>
