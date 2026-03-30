@@ -24,6 +24,14 @@ export type SliderSpec = {
   value: number;
 };
 
+// Store the dataset labels in a map for easy access based on the dataset key
+const DATASET_LABELS = new Map<string, string[]>([
+  ["mnist", null],
+  ["fashion-mnist", FASHION_LABELS],
+  ["cifar-10", CIFAR_LABELS],
+  ["notMNIST", NOT_MNIST_LABELS]
+]);
+
 /*
 Creates a single slider div
 
@@ -515,6 +523,69 @@ export function DrawCanvas({
         >
           Clear
         </button>
+      </div>
+    </div>
+  );
+}
+
+/* 
+Creates the div that contains unclickable tiles for CIFAR-10 dataset and image placeholder
+ */
+export function EmptyImage({
+  setUserPoint,
+  setActivationsUser,
+}: {
+  setUserPoint: (p: LatentPoint | null) => void;
+  setActivationsUser: (tensors: tf.Tensor[]) => void;
+}) {
+  // Set the user point to null
+  useEffect(() => {
+    // Set the user point from canvas to null to remove its embedding from the pixi app
+    setUserPoint(null);
+    setActivationsUser([]);
+  }, []);
+
+  // Canvas and buttons div
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 30, height: "100%" }}>
+      {/* Where we create the buttons for every CIFAR-10 class */}
+      <div 
+        style={{ 
+          display: "flex", 
+          gap: 8, 
+          alignItems: "center", 
+          justifyContent: "center", 
+          flexWrap: "wrap" 
+        }}
+      >
+        {CIFAR_LABELS.map((label:string, i:number) => (
+          <button
+          key={i}
+          style={{
+            padding: "6px 10px",
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.12)",
+            background: "rgba(255,255,255,0.06)",
+            color: "rgba(255,255,255,0.9)",
+            cursor: "pointer",
+          }}
+          disabled={true}
+          >
+            {label}
+        </button>
+        ))}
+      </div>
+      {/* Image placeholder */}
+      <div style={{
+        width: "100px",
+        height: "100px",
+        flexDirection: "column",
+        alignSelf: "center",
+        borderRadius: 8,
+        border: "1px solid rgba(255,255,255,0.10)",
+        background: "rgba(255,255,255,0.05)",
+      }}
+      >  
       </div>
     </div>
   );
@@ -1426,47 +1497,15 @@ export function LatentSpace({
 
         // Setting point interactions
         sprite.eventMode = "static";
-        if (dataset == "mnist") {
-          sprite.on("pointerover", () => {
-            setHovered({
-              id: p.id,
-              x: sprite.x,
-              y: sprite.y,
-              label: p.label,
-              imageSrcUrl: p.imageSrcUrl,
-            });
+        sprite.on("pointerover", () => {
+          setHovered({
+            id: p.id,
+            x: sprite.x,
+            y: sprite.y,
+            label: DATASET_LABELS.get(dataset)?.[p.label as number] || p.label,
+            imageSrcUrl: p.imageSrcUrl,
           });
-        } else if(dataset == "fashion-mnist") {
-          sprite.on("pointerover", () => {
-            setHovered({
-              id: p.id,
-              x: sprite.x,
-              y: sprite.y,
-              label: FASHION_LABELS[p.label],
-              imageSrcUrl: p.imageSrcUrl,
-            });
-          });
-        } else if(dataset == "cifar-10") {
-          sprite.on("pointerover", () => {
-            setHovered({
-              id: p.id,
-              x: sprite.x,
-              y: sprite.y,
-              label: CIFAR_LABELS[p.label],
-              imageSrcUrl: p.imageSrcUrl,
-            });
-          });
-        } else {
-          sprite.on("pointerover", () => {
-            setHovered({
-              id: p.id,
-              x: sprite.x,
-              y: sprite.y,
-              label: NOT_MNIST_LABELS[p.label],
-              imageSrcUrl: p.imageSrcUrl,
-            });
-          });
-        }
+        });
 
         sprite.on("pointerout", () => {
           setHovered(null);
@@ -1479,7 +1518,7 @@ export function LatentSpace({
       sprite.x = prev ? prev.sx : p.tx;
       sprite.y = prev ? prev.sy : p.ty;
       strokeSprite.x = prev ? prev.sx : p.tx;
-      strokeSprite.x = prev ? prev.sy : p.ty;
+      strokeSprite.y = prev ? prev.sy : p.ty;
       nextMap.set(p.id, {
         ...p,
         sx: prev ? prev.sx : p.tx,
@@ -1518,8 +1557,8 @@ export function LatentSpace({
       for (const point of nextMap.values()) {
         point.sprite!.x = lerp({a: point.sx, b: point.tx, t: t});
         point.sprite!.y = lerp({a: point.sy, b: point.ty, t: t});
-        point.strokeSprite!.x = lerp({a: point.sx, b: point.tx, t: t});
-        point.strokeSprite!.y = lerp({a: point.sy, b: point.ty, t: t});
+        point.strokeSprite!.x = point.sprite!.x;
+        point.strokeSprite!.y = point.sprite!.y;
       }
 
       // Disabling hovering during point animation
@@ -1629,7 +1668,7 @@ export function LatentSpace({
         id: normalizedUserPoint.id,
         x: sprite.x,
         y: sprite.y,
-        label: normalizedUserPoint.label,
+        label: DATASET_LABELS.get(dataset)?.[normalizedUserPoint.label as number] || normalizedUserPoint.label,
         imageSrcUrl: normalizedUserPoint.imageSrcUrl,
       });
     });

@@ -421,10 +421,13 @@ export default function App() {
                 />
               </div>
             </AppElements.SquarePanel>
-
+            
+            {/* If the dataset is CIFAR-10 use buttons, otherwise use the canvas */}
             <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} height={287}>
-              {!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />}
-            </AppElements.SquarePanel>
+              {dataset === "cifar-10" ? 
+                (!trainingActive? (<AppElements.EmptyImage setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} />) : (<AppElements.EmptyImage setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} />)) :
+                (!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />)}
+              </AppElements.SquarePanel>
           </div>
 
           {/* Activation panels stacked on top of each other */}
