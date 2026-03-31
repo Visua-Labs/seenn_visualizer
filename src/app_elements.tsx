@@ -243,8 +243,7 @@ export function DrawCanvas({
   const lastPosRef = useRef<{ x: number; y: number } | null>(null);
   const prevState = useRef<ImageData | null>(null);
   const currState = useRef<ImageData | null>(null);
-  const [currImage, updateCurrImage] = useState<Uint8ClampedArray>();
-
+  
   const [mode, setMode] = useState<ToolMode>("draw");
 
   // A function that initializes the canvas when the component is first rendered, making it fully black (blank) and setting lines to be rounded
@@ -528,19 +527,32 @@ export function DrawCanvas({
   );
 }
 
+// Type created to keep track of CIFAR class selection
+export type CifarKey = "airplane" | "automobile" | "bird" | "cat" | "deer" | "dog" | "frog" | "horse" | "ship" | "truck";
+
 /* 
-Creates the div that contains unclickable tiles for CIFAR-10 dataset and image placeholder
+Creates the div that contains tiles for CIFAR-10 dataset
+
+input:
+- setUserPoint: user drawn input projected into a latent point (or null)
+- setActivationsUser: tensor of activations for the user point 
+
+output:
+- a div with clickable tiles for the CIFAR-10 dataset
  */
 export function EmptyImage({
   setUserPoint,
   setActivationsUser,
+  cifarClass,
+  setCifarClass,
 }: {
   setUserPoint: (p: LatentPoint | null) => void;
   setActivationsUser: (tensors: tf.Tensor[]) => void;
+  cifarClass: CifarKey;
+  setCifarClass: (c: CifarKey) => void;
 }) {
-  // Set the user point to null
+  // Set the canvas user point to null to remove its embedding from the pixi app
   useEffect(() => {
-    // Set the user point from canvas to null to remove its embedding from the pixi app
     setUserPoint(null);
     setActivationsUser([]);
   }, []);
@@ -558,34 +570,46 @@ export function EmptyImage({
           flexWrap: "wrap" 
         }}
       >
-        {CIFAR_LABELS.map((label:string, i:number) => (
-          <button
-          key={i}
-          style={{
-            padding: "6px 10px",
-            borderRadius: 10,
-            border: "1px solid rgba(255,255,255,0.12)",
-            background: "rgba(255,255,255,0.06)",
-            color: "rgba(255,255,255,0.9)",
-            cursor: "pointer",
-          }}
-          disabled={true}
-          >
-            {label}
-        </button>
-        ))}
+        {CIFAR_LABELS.map((label: string, i: number) => {
+          const isSelected = cifarClass === label;
+          
+          return (
+            <button
+              key={i}
+              onClick={() => setCifarClass(label as CifarKey)}
+              style={{
+                padding: "6px 10px",
+                borderRadius: 10,
+                border: `1px solid ${isSelected ? "#cd5ffc" : "rgba(255,255,255,0.12)"}`,
+                background: isSelected ? "#cd5ffc" : "rgba(255,255,255,0.06)",
+                color: isSelected ? "#ffffff" : "rgba(255,255,255,0.9)",
+                cursor: "pointer",
+                transition: "all 0.2s ease",
+              }}
+            >
+              {label.charAt(0).toUpperCase() + label.slice(1)}
+            </button>
+          );
+        })}
       </div>
-      {/* Image placeholder */}
+      
+      {/* Image placeholder updated to show the preview */}
       <div style={{
-        width: "100px",
-        height: "100px",
+        width: "64px",
+        height: "64px",
+        display: "flex",
         flexDirection: "column",
         alignSelf: "center",
         borderRadius: 8,
         border: "1px solid rgba(255,255,255,0.10)",
         background: "rgba(255,255,255,0.05)",
-      }}
-      >  
+        overflow: "hidden",
+      }}>  
+        <img 
+          src={`/cifar-10-samples/${cifarClass}.png`} 
+          alt={`${cifarClass} preview`} 
+          style={{ width: "100%", height: "100%", objectFit: "cover" }} 
+        />
       </div>
     </div>
   );

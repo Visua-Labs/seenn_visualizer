@@ -26,6 +26,7 @@ export default function App() {
 
   // Defining dataset selection state variable
   const [dataset, setDataset] = useState<AppElements.DatasetKey>("mnist");
+  const [cifarClass, setCifarClass] = useState<AppElements.CifarKey>("airplane");
   
   // Defining the hyperparameter sliders
   const [sliders, setSliders] = useState<AppElements.SliderSpec[]>(
@@ -425,7 +426,7 @@ export default function App() {
             {/* If the dataset is CIFAR-10 use buttons, otherwise use the canvas */}
             <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} height={287}>
               {dataset === "cifar-10" ? 
-                (!trainingActive? (<AppElements.EmptyImage setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} />) : (<AppElements.EmptyImage setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} />)) :
+                (<AppElements.EmptyImage setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} cifarClass={cifarClass} setCifarClass={setCifarClass}/>) :
                 (!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />)}
               </AppElements.SquarePanel>
           </div>
