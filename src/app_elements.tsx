@@ -1096,6 +1096,10 @@ type InternalPoint = LatentPoint & {
   sy: number;
   tx: number;
   ty: number;
+  ss: number;
+  ts: number;
+  sspa: number;
+  ssta: number;
   sprite?: Sprite;
   strokeSprite?: Sprite;
 };
@@ -1220,8 +1224,21 @@ function createStrokeTexture({
 }
 
 /*
+LatentSpace component in the website
 
-*/ 
+input:
+  - points: an array of internal latent points to be rendered and animated in the 2D plane
+  - userPoint: the point representing the user's current drawing/input in the latent space
+  - width: the fixed width of the PIXI canvas rendering area
+  - height: the fixed height of the PIXI canvas rendering area
+  - padding: the padding (in pixels) applied to the boundaries of the scatter plot
+  - durationMs: the length of interpolation/emerge animations in milliseconds
+  - backgroundColor: the hex color representation for the PIXI canvas background
+  - dataset: string identifying the dataset to apply appropriate hover labels
+
+output:
+  - A React node containing an interactive PIXI canvas that handles spatial interpolation, sprite rendering, and HTML-based hover tooltips for the visualization of the latent space
+*/
 export function LatentSpace({
   points,
   userPoint,
@@ -1240,6 +1257,7 @@ export function LatentSpace({
 
   const previousPointsRef = useRef<Map<number, InternalPoint>>(new Map());
   const animationFrameRef = useRef<number | null>(null);
+  const userAnimationFrameRef = useRef<number | null>(null);
 
   const [hovered, setHovered] = useState<HoverState | null>(null);
 
@@ -1389,10 +1407,20 @@ export function LatentSpace({
       // If point exists reuse sprite, else create a new one
       let sprite: Sprite;
       let strokeSprite: Sprite;
+
+      // Defining aesthetic and animation variables
+      const baseRadius = 30;
+      const targetScale = p.radius / baseRadius;
+      let sScale = 0;
+      let sSpriteAlpha = 0;
+      let sStrokeAlpha = 0;
       
       if (prev?.sprite && prev?.strokeSprite) {
         sprite = prev.sprite;
         strokeSprite = prev.strokeSprite
+        sScale = targetScale;
+        sSpriteAlpha = 0.75;
+        sStrokeAlpha = 0.4;
       } else {
         sprite = new Sprite(pointTexture);
         strokeSprite = new Sprite(strokeTexture);
@@ -1401,16 +1429,14 @@ export function LatentSpace({
         sprite.anchor.set(0.5);
         strokeSprite.anchor.set(0.5);
 
-        const baseRadius = 30;
+        sprite.scale.set(0);
+        strokeSprite.scale.set(0);
 
-        sprite.scale.set(p.radius/baseRadius);
-        strokeSprite.scale.set(p.radius/baseRadius);
-        
         sprite.tint = p.color;
 
-        sprite.alpha = 0.75;
-        strokeSprite.alpha = 0.4
-        
+        sprite.alpha = 0;
+        strokeSprite.alpha = 0;
+
         // Converting image tensor to data URL
         const localCanvas = document.createElement('canvas');
         
@@ -1477,23 +1503,13 @@ export function LatentSpace({
         sy: prev ? prev.sy : p.ty,
         tx: p.tx,
         ty: p.ty,
+        ss: sScale,
+        ts: targetScale,
+        sspa: sSpriteAlpha,
+        ssta: sStrokeAlpha,
         sprite,
         strokeSprite
       });
-    }
-
-    // If first render, return early to avoid animating non-existing movement
-    if (prevMap.size === 0) {
-      for (const point of nextMap.values()) {
-        point.sprite!.x = point.tx;
-        point.sprite!.y = point.ty;
-        point.strokeSprite!.x = point.tx;
-        point.strokeSprite!.y = point.ty;
-        point.sx = point.tx;
-        point.sy = point.ty;
-      }
-      previousPointsRef.current = nextMap;
-      return;
     }
 
     // Function to animate point movement
@@ -1505,12 +1521,20 @@ export function LatentSpace({
       const rawT = Math.min(elapsed / durationMs, 1);
       const t = easeInOutCubic({t: rawT});
 
-      // Update point sprite positions to be re-rendered during the next animation request
+      // Update point sprite positions, scales and alphas to be re-rendered during the next animation request
       for (const point of nextMap.values()) {
+        // Movement animation
         point.sprite!.x = lerp({a: point.sx, b: point.tx, t: t});
         point.sprite!.y = lerp({a: point.sy, b: point.ty, t: t});
         point.strokeSprite!.x = lerp({a: point.sx, b: point.tx, t: t});
         point.strokeSprite!.y = lerp({a: point.sy, b: point.ty, t: t});
+      
+        // Emerge animation
+        const currentScale = lerp({a: point.ss, b: point.ts, t: t});
+        point.sprite!.scale.set(currentScale);
+        point.strokeSprite!.scale.set(currentScale);
+        point.sprite!.alpha = lerp({a: point.sspa, b: 0.75, t: t});
+        point.strokeSprite!.alpha = lerp({a: point.ssta, b: 0.4, t: t});
       }
 
       // Disabling hovering during point animation
@@ -1529,6 +1553,10 @@ export function LatentSpace({
           point.sprite!.y = point.ty;
           point.strokeSprite!.x = point.tx;
           point.strokeSprite!.y = point.ty;
+          point.sprite!.scale.set(point.ts);
+          point.strokeSprite!.scale.set(point.ts);
+          point.sprite!.alpha = 0.75;
+          point.strokeSprite!.alpha = 0.4;
         }
 
         previousPointsRef.current = nextMap;
@@ -1555,6 +1583,12 @@ export function LatentSpace({
     const strokeTexture = strokeTextureRef.current;
 
     if (!app || !container || !pointTexture || !strokeTexture) return;
+
+    // Cancel old animation if new user point arrive
+    if (userAnimationFrameRef.current !== null) {
+      cancelAnimationFrame(userAnimationFrameRef.current);
+      userAnimationFrameRef.current = null;
+    }
 
     // If the point is null then remove its sprite from the embedding space
     if (normalizedUserPoint === null) {
@@ -1585,20 +1619,20 @@ export function LatentSpace({
     sprite = new Sprite(pointTexture);
     strokeSprite = new Sprite(strokeTexture);
 
-    // Setting point parameters
+    // Setting point parameters, including animation
     sprite.anchor.set(0.5);
     strokeSprite.anchor.set(0.5);
 
     const baseRadius = 30;
+    const targetScale = normalizedUserPoint.radius/baseRadius;
 
-    sprite.scale.set(normalizedUserPoint.radius/baseRadius)
-    strokeSprite.scale.set(normalizedUserPoint.radius/baseRadius)
+    sprite.scale.set(0);
+    strokeSprite.scale.set(0);
+    sprite.alpha = 0;
+    strokeSprite.alpha = 0;
 
     sprite.tint = normalizedUserPoint.color;
     strokeSprite.tint = 0xffffff;
-    
-    sprite.alpha = 0.9;
-    strokeSprite.alpha = 0.95;
 
     // Converting image tensor to data URL
     const localCanvas = document.createElement('canvas');
@@ -1634,8 +1668,39 @@ export function LatentSpace({
     strokeSprite.x = normalizedUserPoint.sx;
     strokeSprite.y = normalizedUserPoint.sy;
     container.addChild(sprite);
-    container.addChild(strokeSprite); 
-    return;
+    container.addChild(strokeSprite);
+
+    // Animate emergence of user point
+    const animStart = performance.now();
+    const animateUserPoint = (now: number) => {
+      const elapsed = now - animStart;
+      const rawT = Math.min(elapsed / durationMs, 1);
+      const t = easeInOutCubic({t: rawT});
+
+      const currentScale = targetScale * t;
+      sprite.scale.set(currentScale);
+      strokeSprite.scale.set(currentScale);
+      sprite.alpha = 0.9 * t;
+      strokeSprite.alpha = 0.95 * t;
+
+      if (rawT < 1) {
+        userAnimationFrameRef.current = requestAnimationFrame(animateUserPoint);
+      } else {
+        sprite.scale.set(targetScale);
+        strokeSprite.scale.set(targetScale);
+        sprite.alpha = 0.9;
+        strokeSprite.alpha = 0.95;
+        userAnimationFrameRef.current = null;
+      }
+    };
+
+    userAnimationFrameRef.current = requestAnimationFrame(animateUserPoint);
+
+    return () => {
+      if (userAnimationFrameRef.current !== null) {
+        cancelAnimationFrame(userAnimationFrameRef.current);
+      }
+    };
 
   }, [normalizedUserPoint]);
 
