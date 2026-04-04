@@ -3,6 +3,7 @@ import { UMAP } from 'umap-js';
 import { IMAGE_H as IMAGE_H_28, IMAGE_W as IMAGE_W_28, MnistData } from './mnist';
 import { FashionMnistData } from './fashion_mnist';
 import { IMAGE_H as IMAGE_H_32, IMAGE_W as IMAGE_W_32, CifarData } from './cifar10'; 
+import { NotMNISTData } from './notMNIST'; 
 /*
 Creating the convolutional model
 
@@ -99,7 +100,7 @@ const IMAGE_SIZES = {
   "mnist": [IMAGE_H_28, IMAGE_W_28],
   "fashion-mnist": [IMAGE_H_28, IMAGE_W_28], 
   "cifar-10": [IMAGE_H_32, IMAGE_W_32],
-  "imagenet": [IMAGE_H_32, IMAGE_W_32]
+  "notMNIST": [IMAGE_H_28, IMAGE_W_28]
 }
 /* 
 Getting feature etxtraction part of a model
@@ -258,6 +259,7 @@ async function train(
   } else {
     batchSize = 128;
   }
+
   const validationSplit = 0.1;
   const trainEpochs = 10;
 
@@ -377,11 +379,12 @@ export async function startTraining(
     data = new MnistData();
   } else if (dataset == "fashion-mnist"){
     data = new FashionMnistData();
-  } else {
+  } else if (dataset == "cifar-10"){
     data = new CifarData();
+  } else {
+    data = new NotMNISTData();
   }
   await data.load();
-  console.log(data)
   // Creating model
   const model = createConvModel(
     rgb,

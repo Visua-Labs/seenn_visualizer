@@ -8,11 +8,12 @@ import * as AppElements from "./app_elements.tsx";
 import * as tf from '@tensorflow/tfjs';
 
 // For next meeting:
-// - [ ] Implement the filter interpretability pipeline
-// - [ ] Animate the forward pass
-// - [ ] Aesthetics:
-// - - [ ] Animate latent points first appearance
-// - [ ] Create and integrate other datasets
+// -[] Finish implementing cifar10 
+// -[] Implement the lock on every component
+// -[] Intro text for the website
+// -[] Implement the kernel optimization - tuesday
+// -[] Integrating the kernel optimization into training
+// -[] Animating the morphing of kernel optimizations 
 
 export default function App() {
   // Defining CNN training control and tracking state variables
@@ -26,6 +27,7 @@ export default function App() {
 
   // Defining dataset selection state variable
   const [dataset, setDataset] = useState<AppElements.DatasetKey>("mnist");
+  const [cifarClass, setCifarClass] = useState<AppElements.CifarKey>("airplane");
   
   // Defining the hyperparameter sliders
   const [sliders, setSliders] = useState<AppElements.SliderSpec[]>(
@@ -47,7 +49,7 @@ export default function App() {
   const kernelSize = getSlider("kernel", 3);
   const conv1Filters = getSlider("filters1", 4);
   const conv2Filters = getSlider("filters2", 4);
-  const rgb = dataset === "cifar-10" || dataset === "imagenet";
+  const rgb = dataset === "cifar-10";
   
   // Defining the initial model for forward pass
   const [model, setModel] = useState<tf.LayersModel | null>(createConvModel(
@@ -81,10 +83,13 @@ export default function App() {
   // Handling forward passes on canvas updates
   const handleCanvasUpdate = async (canvas: HTMLCanvasElement) => {
 
-    // Converts canvas to tensor (MNIST-only for now) in a clean-GPU fashion to make sure the app doesn't crash
+    const imgSize = dataset === "cifar-10" ? 32 : 28;
+    const numChannels = dataset === "cifar-10" ? 3 : 1;
+
+    // Converts canvas to tensor in a clean-GPU fashion to make sure the app doesn't crash
     const tensor = tf.tidy(() => {
-      return tf.browser.fromPixels(canvas, 1)
-        .resizeNearestNeighbor([28, 28])
+      return tf.browser.fromPixels(canvas, numChannels)
+        .resizeNearestNeighbor([imgSize, imgSize])
         .toFloat()
         .div(tf.scalar(255.0))
         .expandDims(0);
@@ -128,7 +133,7 @@ export default function App() {
     // Manual final garbage collection of tensors
     prediction.dispose();
   };
-
+  
   // Assyncronous function to handle training when training button is clicked
   async function handleTrain() {
     setTrainingStopped(false);
@@ -407,24 +412,27 @@ export default function App() {
                 />
                 <AppElements.DatasetTile
                   training={trainingStopped}
+                  label="notMNIST"
+                  imageSrc="/notMNIST.png"
+                  selected={dataset === "notMNIST"}
+                  onClick={() => setDataset("notMNIST")}
+                />
+                <AppElements.DatasetTile
+                  training={trainingStopped}
                   label="CIFAR-10"
                   imageSrc="/cifar10.png"
                   selected={dataset === "cifar-10"}
                   onClick={() => setDataset("cifar-10")}
                 />
-                <AppElements.DatasetTile
-                  training={trainingStopped}
-                  label="ImageNet"
-                  imageSrc="/imagenet.png"
-                  selected={dataset === "imagenet"}
-                  onClick={() => setDataset("imagenet")}
-                />
               </div>
             </AppElements.SquarePanel>
-
+            
+            {/* If the dataset is CIFAR-10 use buttons, otherwise use the canvas */}
             <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} height={287}>
-              {!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />}
-            </AppElements.SquarePanel>
+              {dataset === "cifar-10" ? 
+                (<AppElements.CifarPanel onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} cifarClass={cifarClass} setCifarClass={setCifarClass} trainingActive={trainingActive} />) :
+                (!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />)}
+              </AppElements.SquarePanel>
           </div>
 
           {/* Activation panels stacked on top of each other */}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Application, Container, Graphics, Sprite, Texture, } from "pixi.js";
 
 // @ts-ignore
-// import { startTraining } from "./model/nn.js";
+import { NOT_MNIST_LABELS } from "./model/notMNIST.js";
 
 // @ts-ignore
 import { FASHION_LABELS } from "./model/fashion_mnist.js";
@@ -23,6 +23,14 @@ export type SliderSpec = {
   step: number;
   value: number;
 };
+
+// Store the dataset labels in a map for easy access based on the dataset key
+const DATASET_LABELS = new Map<string, string[]>([
+  ["mnist", null],
+  ["fashion-mnist", FASHION_LABELS],
+  ["cifar-10", CIFAR_LABELS],
+  ["notMNIST", NOT_MNIST_LABELS]
+]);
 
 /*
 Creates a single slider div
@@ -202,6 +210,159 @@ export function SquarePanel({
   );
 }
 
+// Type created to keep track of CIFAR class selection
+export type CifarKey = "airplane" | "automobile" | "bird" | "cat" | "deer" | "dog" | "frog" | "horse" | "ship" | "truck";
+
+/* 
+Creates the div that contains tiles for CIFAR-10 dataset
+
+input:
+- onExport: callback function to pass the selected CIFAR image canvas to the parent component
+- setUserPoint: user drawn input projected into a latent point (or null)
+- setActivationsUser: tensor of activations for the user point 
+- cifarClass: the currently selected CIFAR class
+- setCifarClass: callback function to update the currently selected CIFAR class
+- trainingActive: boolean to indicate whether training is active or not
+
+output:
+- an interactive div with clickable tiles for the CIFAR-10 dataset samples
+ */
+export function CifarPanel({
+  onExport,
+  setUserPoint,
+  setActivationsUser,
+  cifarClass,
+  setCifarClass,
+  trainingActive
+}: {
+  onExport: (canvas: HTMLCanvasElement) => void;
+  setUserPoint: (p: LatentPoint | null) => void;
+  setActivationsUser: (tensors: tf.Tensor[]) => void;
+  cifarClass: CifarKey;
+  setCifarClass: (c: CifarKey) => void;
+  trainingActive: boolean;
+}) {
+  // State to store the index of the currently selected image
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+
+  // Set the canvas user point, activations and image index to null when the selected CIFAR class changes or when training is active
+  useEffect(() => {
+    setUserPoint(null);
+    setActivationsUser([]);
+    setSelectedIndex(null);
+  }, [trainingActive, cifarClass]);
+
+  // Function to transform the selected image to a canvas as expected by handleCanvasUpdate
+  const transformToCanvas = (img: HTMLImageElement) => {
+    const canvas = document.createElement("canvas");
+    if (!canvas) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    canvas.width = img.naturalWidth || img.width  || 32;
+    canvas.height = img.naturalHeight || img.height || 32;
+    
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    onExport(canvas);
+  };
+
+  // Canvas and buttons div
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 15, height: "100%", alignItems: "center", justifyContent: "center" }}>
+      {/* Where we create the buttons for every CIFAR-10 class */}
+      <div 
+        style={{ 
+          display: "flex", 
+          gap: 8, 
+          alignItems: "center", 
+          justifyContent: "center", 
+          flexWrap: "wrap" 
+        }}
+      >
+        {CIFAR_LABELS.map((label: string, i: number) => {
+          let isSelected = cifarClass === label;
+
+          if (trainingActive){
+            isSelected = false;
+          }
+
+          return (
+            <button
+              key={i}
+              disabled={trainingActive}
+              onClick={() => {
+                setCifarClass(label as CifarKey)
+                setSelectedIndex(null);
+                setActivationsUser([]);
+              }}
+              style={{
+                padding: "6px 10px",
+                borderRadius: 10,
+                border: `1px solid ${isSelected ? "#cd5ffc" : "rgba(255,255,255,0.12)"}`,
+                background: isSelected ? "#cd5ffc" : "rgba(255,255,255,0.06)",
+                color: isSelected ? "#ffffff" : "rgba(255,255,255,0.9)",
+                cursor: "pointer",
+                transition: "all 0.2s ease",
+              }}
+            >
+              {label.charAt(0).toUpperCase() + label.slice(1)}
+            </button>
+          );
+        })}
+      </div>
+      
+      
+      {/* Image placeholder updated to show the preview */}
+      <div style={{
+        display: "grid",
+        gridTemplateRows: "1fr 1fr",
+        gridTemplateColumns: "repeat(4, 1fr)",
+        gap: 8,
+        width: "100%",
+        height: "100%",
+        alignItems: "center", 
+        justifyContent: "center", 
+        flexWrap: "wrap" 
+        }}>
+
+        {Array.from({ length: 8 }, (_, i) => i).map((i: number) => {
+          return (
+            <div
+              key={i} 
+              style={{
+              width: "64px",
+              height: "64px",
+              display: "flex",
+              borderRadius: 10,
+              border: `3px solid ${selectedIndex === i ? "#cd5ffc" : "rgba(255,255,255,0.12)"}`,
+              background: selectedIndex === i ? "#cd5ffc" : "rgba(255,255,255,0.06)",
+              color: selectedIndex === i ? "#ffffff" : "rgba(255,255,255,0.9)",
+              cursor: "pointer",
+              transition: "all 0.2s ease",
+              flexDirection: "column",
+              alignSelf: "center",
+              overflow: "hidden",
+            }}>  
+
+              <img 
+                src={`/cifar-10-samples/${cifarClass}/img_${i}.png`} 
+                alt={`${cifarClass} preview`} 
+                onClick={(e) => {
+                  setSelectedIndex(i);
+                  transformToCanvas(e.currentTarget as HTMLImageElement);
+                }}
+                style={{ width: "100%", height: "100%", objectFit: "cover" }} 
+              />
+
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // Type created to keep track of canvas internal drawing state
 export type ToolMode = "draw" | "erase";
 
@@ -235,8 +396,7 @@ export function DrawCanvas({
   const lastPosRef = useRef<{ x: number; y: number } | null>(null);
   const prevState = useRef<ImageData | null>(null);
   const currState = useRef<ImageData | null>(null);
-  const [currImage, updateCurrImage] = useState<Uint8ClampedArray>();
-
+  
   const [mode, setMode] = useState<ToolMode>("draw");
 
   // A function that initializes the canvas when the component is first rendered, making it fully black (blank) and setting lines to be rounded
@@ -647,7 +807,7 @@ export function EmptyCanvas({
 }
 
 // type created to keep track of dataset selection
-export type DatasetKey = "mnist" | "fashion-mnist" | "cifar-10" | "imagenet";
+export type DatasetKey = "mnist" | "fashion-mnist" | "cifar-10" | "notMNIST";
 
 /*
 Creates a button for dataset selection, so that users can decide what dataset to train the model on
@@ -1452,38 +1612,15 @@ export function LatentSpace({
 
         // Setting point interactions
         sprite.eventMode = "static";
-        if (dataset == "mnist") {
-          sprite.on("pointerover", () => {
-            setHovered({
-              id: p.id,
-              x: sprite.x,
-              y: sprite.y,
-              label: p.label,
-              imageSrcUrl: p.imageSrcUrl,
-            });
+        sprite.on("pointerover", () => {
+          setHovered({
+            id: p.id,
+            x: sprite.x,
+            y: sprite.y,
+            label: DATASET_LABELS.get(dataset)?.[p.label as number] || p.label,
+            imageSrcUrl: p.imageSrcUrl,
           });
-        } else if(dataset == "fashion-mnist") {
-          sprite.on("pointerover", () => {
-            setHovered({
-              id: p.id,
-              x: sprite.x,
-              y: sprite.y,
-              label: FASHION_LABELS[p.label],
-              imageSrcUrl: p.imageSrcUrl,
-            });
-          });
-        } else if(dataset == "cifar-10") {
-          sprite.on("pointerover", () => {
-            setHovered({
-              id: p.id,
-              x: sprite.x,
-              y: sprite.y,
-              label: CIFAR_LABELS[p.label],
-              imageSrcUrl: p.imageSrcUrl,
-            });
-          });
-        }
-
+        });
 
         sprite.on("pointerout", () => {
           setHovered(null);
@@ -1496,7 +1633,7 @@ export function LatentSpace({
       sprite.x = prev ? prev.sx : p.tx;
       sprite.y = prev ? prev.sy : p.ty;
       strokeSprite.x = prev ? prev.sx : p.tx;
-      strokeSprite.x = prev ? prev.sy : p.ty;
+      strokeSprite.y = prev ? prev.sy : p.ty;
       nextMap.set(p.id, {
         ...p,
         sx: prev ? prev.sx : p.tx,
@@ -1654,7 +1791,7 @@ export function LatentSpace({
         id: normalizedUserPoint.id,
         x: sprite.x,
         y: sprite.y,
-        label: normalizedUserPoint.label,
+        label: DATASET_LABELS.get(dataset)?.[normalizedUserPoint.label as number] || normalizedUserPoint.label,
         imageSrcUrl: normalizedUserPoint.imageSrcUrl,
       });
     });
