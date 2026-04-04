@@ -259,7 +259,7 @@ async function train(
   } else {
     batchSize = 128;
   }
-  console.log(batchSize)
+
   const validationSplit = 0.1;
   const trainEpochs = 10;
 
@@ -379,13 +379,12 @@ export async function startTraining(
     data = new MnistData();
   } else if (dataset == "fashion-mnist"){
     data = new FashionMnistData();
-  } else if (dataset == "cifar"){
+  } else if (dataset == "cifar-10"){
     data = new CifarData();
   } else {
     data = new NotMNISTData();
   }
   await data.load();
-  console.log(data)
   // Creating model
   const model = createConvModel(
     rgb,
