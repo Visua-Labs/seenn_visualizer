@@ -799,7 +799,7 @@ export default function App() {
                 userPoint={userLatentPoint}
                 width={680}
                 height={380}
-                durationMs={600}
+                durationMs={800}
                 dataset={dataset}
               />
             </AppElements.SquarePanel>
