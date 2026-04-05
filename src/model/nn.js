@@ -101,6 +101,84 @@ const IMAGE_SIZES = {
   "cifar-10": [IMAGE_H_32, IMAGE_W_32],
   "imagenet": [IMAGE_H_32, IMAGE_W_32]
 }
+
+/*
+
+*/
+function maximalActivationImage(
+imageWidht,
+imageHeight,
+imageDepth,
+kernel,
+aggregation = "mean"
+) {
+  // Initializing the 3D effective weights, that will later be aggregated into the activation image
+  const effectiveWeights = Array.from({ length: imageHeight }, () => 
+    Array.from({ length: imageWidth }, () => 
+      Array(imageDepth).fill(0)
+    )
+  );
+
+  // Simulating convolution and accumulating weights for every pixel
+  for (let x = 0; x <= imageHeight - kernel.shape(0); x++) {
+    for (let y = 0; y <= imageWidht - kernel.shape(1); y++) {
+      for (let kx = 0; kx < kernel.shape(0); kx++) {
+        for (let ky = 0; ky < kernel.shape(1); ky++) {
+          for (let kz = 0; kz < kernel.shape(2); kz++) {
+            effectiveWeights[x+kx, y+ky, kz] += kernel[kx, ky, kz];
+          }
+        }
+      }
+    }
+  }
+
+  // Binary decision based on the effective weight sum
+  for (let x = 0; x < imageHeight; x++) {
+    for (let y = 0; y < imageWidth; y++) {
+      for (let z = 0; z < imageDepth; z++) {
+        if (effectiveWeights[x, y, z] > 0) {
+          effectiveWeights[x, y, z] = 1
+        }
+        else {
+          effectiveWeights[x, y, z] = 0
+        }
+      }
+    }
+  }
+
+  // Initializing the 2D activation image
+  const activationImage = Array.from({ length: imageHeight }, () => 
+    Array(imageWidht).fill(0)
+  );
+
+  // Some kind of aggregation to get the activation map
+  for (let x = 0; x < imageHeight; x++) {
+    for (let y = 0; y < imageWidth; y++) {
+      if (aggregation == "mean") {
+        activationImage[x, y] = effectiveWeights[x, y].mean()
+      }
+      else if (aggregation == "max") {
+        activationImage[x, y] = effectiveWeights[x, y].max()
+      }
+      else if (aggregation == "min") {
+        activationImage[x, y] = effectiveWeights[x, y].min()
+      }
+      else if (aggregation == "sum") {
+        activationImage[x, y] = effectiveWeights[x, y].sum()
+      }
+    }
+  }
+
+  return activationImage;
+}
+
+/* */
+export function activationOptimization(
+  model
+) {
+  
+}
+
 /* 
 Getting feature etxtraction part of a model
 
