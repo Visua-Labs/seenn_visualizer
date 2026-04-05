@@ -55,9 +55,9 @@ export function SliderRow({
   return (
     <div
       style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-        gap: 50,
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
         flex: 1,
         padding: "12px 16px",
         background: "rgba(255,255,255,0.04)",
@@ -65,54 +65,77 @@ export function SliderRow({
         borderRadius: 14,
       }}
     >
-      {items.map((s) => (
-        <div 
-          key={s.key} 
-          style={{ 
-            display: "flex", 
-            flexDirection: "column", 
-            gap: 8 
-          }}
-        >
+      {/* Lock div */}
+      <div 
+        style={{
+          display: "flex",
+          justifyContent: "flex-end" 
+        }}
+      >
+        <img 
+          src={!training ? "/lock_closed.svg" : "/lock_open.svg"} 
+          alt={!training ? "Locked" : "Unlocked"} 
+          style={{ width: 20, height: 20 }} 
+        />
+      </div>
+
+      {/* Sliders div */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+          gap: 50,
+        }}
+      >
+        {items.map((s) => (
           <div 
+            key={s.key} 
             style={{ 
               display: "flex", 
-              justifyContent: "space-between", 
-              gap: 10, 
-              paddingLeft: 3 
-              }}
-            >
-            <span 
-              style={{ 
-                color: "rgba(255,255,255,0.85)", 
-                fontSize: 16, 
-                fontWeight: 400 
-              }}
-            >{s.label}</span>
-            <span 
-              style={{ 
-                color: "rgba(255,255,255,0.6)", 
-                fontSize: 16, 
-                fontWeight: 400 
-              }}
-            >{s.value}</span>
-          </div>
-
-          <input
-            type="range"
-            min={s.min}
-            max={s.max}
-            step={s.step}
-            value={s.value}
-            onChange={(e) => onChange(s.key, Number(e.target.value))}
-            style={{ 
-              width: "100%", 
-              accentColor: "#cd5ffc" 
+              flexDirection: "column", 
+              gap: 8 
             }}
-            disabled={!training}
-          />
-        </div>
-      ))}
+          >
+            <div 
+              style={{ 
+                display: "flex", 
+                justifyContent: "space-between", 
+                gap: 10, 
+                paddingLeft: 3 
+                }}
+              >
+              <span 
+                style={{ 
+                  color: "rgba(255,255,255,0.85)", 
+                  fontSize: 16, 
+                  fontWeight: 400 
+                }}
+              >{s.label}</span>
+              <span 
+                style={{ 
+                  color: "rgba(255,255,255,0.6)", 
+                  fontSize: 16, 
+                  fontWeight: 400 
+                }}
+              >{s.value}</span>
+            </div>
+
+            <input
+              type="range"
+              min={s.min}
+              max={s.max}
+              step={s.step}
+              value={s.value}
+              onChange={(e) => onChange(s.key, Number(e.target.value))}
+              style={{ 
+                width: "100%", 
+                accentColor: "#cd5ffc" 
+              }}
+              disabled={!training}
+            />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -124,7 +147,9 @@ input:
 - title: the title of the square panel 
 - subtitle: the subtitle of the square panel
 - children: the div (single child) we are going to have inside the panel
+- training: a boolean that determines whether the sliders are locked or not
 - height: the height of the square panel
+- latentLock: a boolean to indicate the created panel was the latent space one, not requiring lock rendering
 
 output:
 - div with a square panel element
@@ -133,12 +158,16 @@ export function SquarePanel({
   title,
   subtitle,
   children,
+  training,
   height = 220,
+  latentLock = false,
 }: {
   title: string;
   subtitle: React.ReactNode;
   children: React.ReactNode;
+  training: boolean;
   height: number;
+  latentLock: boolean;
 }) {
   return (
     <div
@@ -153,35 +182,55 @@ export function SquarePanel({
       }}
     >
       {(title || subtitle) && (
-        <div 
+        <div
           style={{
             display: "flex",
             flexDirection: "row",
-            gap: 10,
-            alignItems: "center"
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginLeft: "2px",
+            marginRight: "2px",
           }}
         >
-          {title && (
-            <div 
-              style={{ 
-                color: "rgba(255,255,255,0.9)", 
-                fontSize: 18, 
-                fontWeight: 600 
-              }}
-            >
-              {title}
-            </div>
-          )}
-          {subtitle && (
-            <div 
-              style={{ 
-                color: "rgba(255,255,255,0.6)", 
-                fontSize: 14 
-              }}
-            >
-              {subtitle}
-            </div>
-          )}
+          <div 
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              gap: 10,
+              alignItems: "center",
+            }}
+          >
+            {title && (
+              <div 
+                style={{ 
+                  color: "rgba(255,255,255,0.9)", 
+                  fontSize: 18, 
+                  fontWeight: 600 
+                }}
+              >
+                {title}
+              </div>
+            )}
+            {subtitle && (
+              <div 
+                style={{ 
+                  color: "rgba(255,255,255,0.6)", 
+                  fontSize: 14 
+                }}
+              >
+                {subtitle}
+              </div>
+            )}
+          </div>
+          <div>
+            {(!latentLock) && (
+              <img 
+                src={!training ? "/lock_closed.svg" : "/lock_open.svg"} 
+                alt={!training ? "Locked" : "Unlocked"} 
+                style={{ width: 20, height: 20 }} 
+              />
+            )}
+          </div>
         </div>
       )}
 
@@ -304,6 +353,7 @@ export function CifarPanel({
                 color: isSelected ? "#ffffff" : "rgba(255,255,255,0.9)",
                 cursor: "pointer",
                 transition: "all 0.2s ease",
+                fontSize: "16px",
               }}
             >
               {label.charAt(0).toUpperCase() + label.slice(1)}
@@ -331,8 +381,8 @@ export function CifarPanel({
             <div
               key={i} 
               style={{
-              width: "64px",
-              height: "64px",
+              width: "56px",
+              height: "56px",
               display: "flex",
               borderRadius: 10,
               border: `3px solid ${selectedIndex === i ? "#cd5ffc" : "rgba(255,255,255,0.12)"}`,
