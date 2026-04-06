@@ -148,8 +148,9 @@ input:
 - subtitle: the subtitle of the square panel
 - children: the div (single child) we are going to have inside the panel
 - training: a boolean that determines whether the sliders are locked or not
-- height: the height of the square panel
 - latentLock: a boolean to indicate the created panel was the latent space one, not requiring lock rendering
+- epoch: epoch number for the case of the latent space
+- height: the height of the square panel
 
 output:
 - div with a square panel element
@@ -159,15 +160,17 @@ export function SquarePanel({
   subtitle,
   children,
   training,
-  height = 220,
   latentLock = false,
+  epoch = 0,
+  height = 220,
 }: {
   title: string;
   subtitle: React.ReactNode;
   children: React.ReactNode;
   training: boolean;
-  height: number;
   latentLock: boolean;
+  epoch: number;
+  height: number;
 }) {
   return (
     <div
@@ -223,7 +226,16 @@ export function SquarePanel({
             )}
           </div>
           <div>
-            {(!latentLock) && (
+            {latentLock ? (
+              <div
+                style={{
+                  fontSize: 18,
+                  marginRight: 2
+                }}
+              >
+                {epoch > 0 ? "Epoch " + epoch : "No Processed Epochs"}
+              </div>
+            ): (
               <img 
                 src={!training ? "/lock_closed.svg" : "/lock_open.svg"} 
                 alt={!training ? "Locked" : "Unlocked"} 
