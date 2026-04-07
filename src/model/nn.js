@@ -103,80 +103,101 @@ const IMAGE_SIZES = {
 }
 
 /*
+The function to compute the maximal activation image for each of the filters in a convolutional layer. The maximal activation image is the image that would maximize the activation of a filter if it was passed through a convolutional layer with that filter as kernel.
 
+inputs: 
+- imageHeight: the height of the input image
+- imageWidth: the width of the input image
+- kernel: the weights learned by the convolution layer for which we want to compute the maximal activation image
+- aggregation: the aggregation method to combine the computed maximal activation images over the input channel of the convolutional layer
+
+outputs:
+- activationImage: a tf.Tensor of shape [imageHeight, imageWidth, kFilters] where each channel corresponds to the maximal activation image for a filter in the convolutional layer
 */
 function maximalActivationImage(
-imageWidht,
 imageHeight,
-imageDepth,
+imageWidth,
 kernel,
 aggregation = "mean"
 ) {
-  // Initializing the 3D effective weights, that will later be aggregated into the activation image
-  const effectiveWeights = Array.from({ length: imageHeight }, () => 
-    Array.from({ length: imageWidth }, () => 
-      Array(imageDepth).fill(0)
-    )
-  );
+  return tf.tidy(() => {
+    // Extracting useful dimensions
+    const [kHeight, kWidth, kInDepth, kFilters] = kernel.shape;
+    const outHeight = imageHeight - kHeight + 1;
+    const outWidth = imageWidth - kWidth + 1;
+    
+    // Creating an all-ones tensor [batch, height, width, channels] representing the valid sliding window positions. We just need one channel here because we are doing a transpose convolution, so all weights in the kernel are going to be multiplied (and later summed) by this single value
+    const onesInput = tf.ones([1, outHeight, outWidth, 1]);
 
-  // Simulating convolution and accumulating weights for every pixel
-  for (let x = 0; x <= imageHeight - kernel.shape(0); x++) {
-    for (let y = 0; y <= imageWidht - kernel.shape(1); y++) {
-      for (let kx = 0; kx < kernel.shape(0); kx++) {
-        for (let ky = 0; ky < kernel.shape(1); ky++) {
-          for (let kz = 0; kz < kernel.shape(2); kz++) {
-            effectiveWeights[x+kx, y+ky, kz] += kernel[kx, ky, kz];
-          }
-        }
-      }
+    // Since we are going to use the same all-ones image to compute the maximal activation image for all filters, we reshape the kernel to have 1 input channel and kInDepth * kFilters output channels - a shape requirement of the transpose convolution [height, width, outChannels, inChannels]
+    const reshapedKernel = kernel.reshape([kHeight, kWidth, kInDepth * kFilters, 1]);
+
+    
+    // Transposed convolution to do overlap accumulation of weights
+    const transposedConv = tf.conv2dTranspose(onesInput, reshapedKernel, [1, imageHeight, imageWidth, kInDepth * kFilters], 1, 'valid');
+
+    // Reshaping back the expected 4D layout [imageHeight, imageWidth, imageDepth, kFilters]
+    let effectiveWeights = transposedConv.reshape([imageHeight, imageWidth, kInDepth, kFilters]);
+
+    // Binary decision for maximial kernel activation based on effective weight sum
+    effectiveWeights = effectiveWeights.greater(0).cast('float32');
+
+    // Aggregation of the obtained maps over channels to get to a final maximally activated filter. Aggregation happens on axis 2 because axis 3 represents the different filter of a conv layer
+    let activationImage;
+    switch (aggregation) {
+      case "mean":
+        activationImage = effectiveWeights.mean(2);
+        break;
+      case "max":
+        activationImage = effectiveWeights.max(2);
+        break;
+      case "min":
+        activationImage = effectiveWeights.min(2);
+        break;
+      case "sum":
+        activationImage = effectiveWeights.sum(2);
+        const maxVal = activationImage.max([0, 1]);
+        activationImage = activationImage.div(maxVal);
+        break;
     }
-  }
 
-  // Binary decision based on the effective weight sum
-  for (let x = 0; x < imageHeight; x++) {
-    for (let y = 0; y < imageWidth; y++) {
-      for (let z = 0; z < imageDepth; z++) {
-        if (effectiveWeights[x, y, z] > 0) {
-          effectiveWeights[x, y, z] = 1
-        }
-        else {
-          effectiveWeights[x, y, z] = 0
-        }
-      }
-    }
-  }
-
-  // Initializing the 2D activation image
-  const activationImage = Array.from({ length: imageHeight }, () => 
-    Array(imageWidht).fill(0)
-  );
-
-  // Some kind of aggregation to get the activation map
-  for (let x = 0; x < imageHeight; x++) {
-    for (let y = 0; y < imageWidth; y++) {
-      if (aggregation == "mean") {
-        activationImage[x, y] = effectiveWeights[x, y].mean()
-      }
-      else if (aggregation == "max") {
-        activationImage[x, y] = effectiveWeights[x, y].max()
-      }
-      else if (aggregation == "min") {
-        activationImage[x, y] = effectiveWeights[x, y].min()
-      }
-      else if (aggregation == "sum") {
-        activationImage[x, y] = effectiveWeights[x, y].sum()
-      }
-    }
-  }
-
-  return activationImage;
+    // Returning a tf.Tensor of shape [imageHeight, imageWidth, kFilters]
+    return activationImage;
+  });
 }
 
-/* */
+/*
+Generates the maximal activation image for every filter in every convolutional layer.
+
+inputs:
+- model: the model for which we get the convolutional layers' weights (kernels).
+- dataset: a string indicating which dataset we are using at the moment so that we use the appropriate iamge size for the computations.
+
+outputs:
+- An array of maximial acitvation images.
+*/
 export function activationOptimization(
-  model
+  model,
+  dataset = "mnist",
 ) {
-  
+  const conv1Weights = model.getLayer("conv1").getWeights()[0];
+  const conv2Weights = model.getLayer("conv2").getWeights()[0];
+
+  const conv1ActivationImage = maximalActivationImage(
+    IMAGE_SIZES[dataset][0],
+    IMAGE_SIZES[dataset][1],
+    conv1Weights,
+    "mean"
+  );
+
+  const conv2ActivationImage = maximalActivationImage(
+    conv1ActivationImage.length,
+    conv1ActivationImage[0].length,
+    conv2Weights,
+    "mean"
+  );
+
+  return [conv1ActivationImage, conv2ActivationImage];
 }
 
 /* 
@@ -459,7 +480,7 @@ export async function startTraining(
     data = new CifarData();
   }
   await data.load();
-  console.log(data)
+
   // Creating model
   const model = createConvModel(
     rgb,
@@ -470,7 +491,7 @@ export async function startTraining(
     conv2Filters,
     dataset
   );
-
+  activationOptimization(model, dataset, rgb);
   // Starting training
   await train(
     data,
