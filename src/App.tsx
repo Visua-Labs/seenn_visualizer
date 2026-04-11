@@ -386,7 +386,7 @@ export default function App() {
         >
           {/* Left column with dataset selection and custom input canvas */}
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <AppElements.SquarePanel title="Dataset" subtitle={<AppElements.InfoButton text="Choose a dataset to train your CNN on" />} height={313}>
+            <AppElements.SquarePanel title="Dataset" subtitle={<AppElements.InfoButton text="Choose a dataset to train your CNN on." />} height={313}>
               <div
                 style={{
                   display: "grid",
@@ -428,7 +428,7 @@ export default function App() {
               </div>
             </AppElements.SquarePanel>
 
-            <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} height={287}>
+            <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space."/>} height={287}>
               {!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />}
             </AppElements.SquarePanel>
           </div>
@@ -471,7 +471,7 @@ export default function App() {
                 >
                   Activation Maps of Convolutional Layers
                 </div>
-                <AppElements.InfoButton text="This panel shows a computed input that would result in the maximum activation of the convolutional filters. It provides an intuitive visualization of the features that each filter is looking for in an image. This panel is only active during training and the states of the activations are a result of continous interpolation between the different steps of the training"/>
+                <AppElements.InfoButton text="This panel shows a computed input that would result in the maximum activation of the convolutional filters. It provides an intuitive visualization of the features that each filter is looking for in an image. This panel is only active during training and the states of the activations are a result of continous interpolation between the different steps of the training."/>
               </div>
                
               <div
@@ -518,7 +518,7 @@ export default function App() {
                 >
                   Activations on Custom Input
                 </div>
-                <AppElements.InfoButton text="This panel shows the activations of the convolutional and fully connected layers when the user provided input is passed through the network. It is only active when there is a user input and will update in real time as the user draws on the canvas"/>
+                <AppElements.InfoButton text="This panel shows the activations of the convolutional and fully connected layers when the user provided input is passed through the network. It is only active when there is a user input and will update in real time as the user draws on the canvas."/>
               </div>
      
               <div
@@ -791,7 +791,7 @@ export default function App() {
               </div>
             </div>
 
-            <AppElements.SquarePanel title="Latent Space Projection" subtitle={<AppElements.InfoButton text="Projection of the test set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings"/>} height={410}>
+            <AppElements.SquarePanel title="Latent Space Projection" subtitle={<AppElements.InfoButton text="Projection of the test set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings."/>} height={410}>
               <AppElements.LatentSpace
                 points={latentPoints}
                 userPoint={userLatentPoint}

@@ -103,6 +103,66 @@ const IMAGE_SIZES = {
 }
 
 /*
+
+
+inputs: 
+
+
+outputs:
+
+*/
+function maximalActivationKernel(
+kernel,
+previousFilters = null,
+currentLayerAggregation = "sum",
+previousLayerAggregation = "mean"
+) {
+  return tf.tidy(() => {
+    let multiplied = kernel;
+
+    if (previousFilters) {
+      // Pass ReLU on the previous filters to simulate the activation
+      let activatedPrev = tf.relu(previousFilters);
+      
+      // previousFilters is [k, k, prevInChannels, prevOutChannels]. To combine them visually, we collapse the original input channels, making it [k, k, prevOutChannels] so we can pass our current kernel
+      if (activatedPrev.shape.length === 4) {
+          if (previousLayerAggregation == "mean") {
+            activatedPrev = activatedPrev.mean(2);
+          }
+          else if (previousLayerAggregation == "max") {
+            activatedPrev = activatedPrev.max(2);
+          }
+      }
+      
+      // Reshape activatedPrev to [k, k, prevOutChannels, 1] so it can broadcast correctly across all the output filters (currOutChannels) of the current kernel
+      activatedPrev = activatedPrev.expandDims(-1);
+      
+      // Element-wise multiplication:
+      // activatedPrev -> [k, k, prevOutChannels,  1 ]
+      // kernel        -> [k, k, prevOutChannels, currOutChannels]
+      // multiplied    -> [k, k, prevOutChannels, currOutChannels]
+      multiplied = activatedPrev.mul(kernel);
+    }
+
+    // Aggregating depthwise (over prevOutChannels) to get a 3D tensor of shape [k, k, currOutChannels] representing the new patches
+    let aggregated;
+    if (currentLayerAggregation == "mean") {
+      aggregated = multiplied.mean(2);
+    }
+    else if (currentLayerAggregation == "sum") {
+      aggregated = multiplied.sum(2);
+    }
+    
+    // Normalize the final combined patches to [0, 1] range for visualization
+    const minVal = aggregated.min();
+    const maxVal = aggregated.max();
+    
+    return aggregated.sub(minVal).div(maxVal.sub(minVal));
+    
+  });
+}
+
+/*
 The function to compute the maximal activation image for each of the filters in a convolutional layer. The maximal activation image is the image that would maximize the activation of a filter if it was passed through a convolutional layer with that filter as kernel.
 
 inputs: 
@@ -185,21 +245,30 @@ export function activationOptimization(
   const imgHeight = model.inputs[0].shape[1];
   const imgWidth = model.inputs[0].shape[2];
   
-  const conv1ActivationImage = maximalActivationImage(
-    imgHeight,
-    imgWidth,
+  // const conv1ActivationImage = maximalActivationImage(
+  //   imgHeight,
+  //   imgWidth,
+  //   conv1Weights,
+  //   "mean"
+  // );
+  
+  // const conv2ActivationImage = maximalActivationImage(
+  //   conv1ActivationImage.shape[0],
+  //   conv1ActivationImage.shape[1],
+  //   conv2Weights,
+  //   "mean"
+  // );
+
+  const conv1ActivationKernels = maximalActivationKernel(
     conv1Weights,
-    "mean"
   );
   
-  const conv2ActivationImage = maximalActivationImage(
-    conv1ActivationImage.shape[0],
-    conv1ActivationImage.shape[1],
+  const conv2ActivationKernels = maximalActivationKernel(
     conv2Weights,
-    "mean"
+    conv1Weights
   );
 
-  return [conv1ActivationImage.expandDims(0), conv2ActivationImage.expandDims(0)];
+  return [conv1ActivationKernels.expandDims(0), conv2ActivationKernels.expandDims(0)];
 }
 
 /* 
