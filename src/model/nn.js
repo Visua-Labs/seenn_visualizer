@@ -177,27 +177,29 @@ outputs:
 - An array of maximial acitvation images.
 */
 export function activationOptimization(
-  model,
-  dataset = "mnist",
+  model
 ) {
   const conv1Weights = model.getLayer("conv1").getWeights()[0];
   const conv2Weights = model.getLayer("conv2").getWeights()[0];
 
+  const imgHeight = model.inputs[0].shape[1];
+  const imgWidth = model.inputs[0].shape[2];
+  
   const conv1ActivationImage = maximalActivationImage(
-    IMAGE_SIZES[dataset][0],
-    IMAGE_SIZES[dataset][1],
+    imgHeight,
+    imgWidth,
     conv1Weights,
     "mean"
   );
-
+  
   const conv2ActivationImage = maximalActivationImage(
-    conv1ActivationImage.length,
-    conv1ActivationImage[0].length,
+    conv1ActivationImage.shape[0],
+    conv1ActivationImage.shape[1],
     conv2Weights,
     "mean"
   );
 
-  return [conv1ActivationImage, conv2ActivationImage];
+  return [conv1ActivationImage.expandDims(0), conv2ActivationImage.expandDims(0)];
 }
 
 /* 
@@ -422,7 +424,10 @@ async function train(
             color: labelColors[labels[i]],
             radius: 6
           }));
-          onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc, points);
+
+          const maxActivations = activationOptimization(model);
+          
+          onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc, points, maxActivations);
         }
         testPrediction.dispose()
         testResult.forEach(t => t.dispose());
@@ -491,7 +496,7 @@ export async function startTraining(
     conv2Filters,
     dataset
   );
-  activationOptimization(model, dataset, rgb);
+  
   // Starting training
   await train(
     data,

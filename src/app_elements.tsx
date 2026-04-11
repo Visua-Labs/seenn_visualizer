@@ -767,6 +767,8 @@ export function ActivationGrid({
     }
 
     const processActivations = async () => {
+      //console.log(activations[0].shape);
+
       // Squeezing batch dimension and unstacking channels
       const squeezedTensor = activations[0].squeeze([0]);
       const channelsArray = tf.unstack(squeezedTensor, 2);

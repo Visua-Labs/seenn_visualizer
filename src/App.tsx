@@ -63,6 +63,7 @@ export default function App() {
   const [latentPoints, setPoints] = useState<AppElements.LatentPoint[]>([]);
   const [userLatentPoint, setUserPoint] = useState<AppElements.LatentPoint | null>(null);
 
+  const [maxActivations, setMaxActivations] = useState<tf.Tensor[]>([]);
   const [activationsUser, setActivationsUser] = useState<tf.Tensor[]>([]);
   
   // Function that updates the model whenever the value of any of the sliders change 
@@ -148,7 +149,7 @@ export default function App() {
         setTrainLossData(prev => [...prev, { batch, loss }]);
         setTrainAccData(prev => [...prev, { batch, acc }]);
       },
-      (batch: number, valLoss: number, valAcc: number, points: AppElements.LatentPoint[]) => {
+      (batch: number, valLoss: number, valAcc: number, points: AppElements.LatentPoint[], maxActivations: tf.Tensor[]) => {
         setValLossData(prev => [...prev, { batch, valLoss }]);
         setValAccData(prev => [...prev, { batch, valAcc }]);
         setPoints(prev => {
@@ -156,6 +157,10 @@ export default function App() {
           prev.forEach(p => p.imageSrc?.dispose());
           return [...points];
         });
+        setMaxActivations(prev => {
+          prev.forEach(t => t.dispose());
+          return [...maxActivations];
+        })
       },
       rgb,
       stride,
@@ -221,6 +226,7 @@ export default function App() {
       dataset
     ));
     setPoints([]);
+    setMaxActivations([]);
     setUserPoint(null);
   }
 
@@ -478,8 +484,8 @@ export default function App() {
                   alignItems: "center",
                 }}
               >
-                <AppElements.ActivationGrid title="Conv Layer 1" activations={activationsUser.slice(0, 1)} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
-                <AppElements.ActivationGrid title="Conv Layer 2" activations={activationsUser.slice(0, 1)} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 1" activations={maxActivations.slice(0, 1)} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 2" activations={maxActivations.slice(1, 2)} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
               </div>
             </div>
 
