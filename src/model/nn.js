@@ -112,18 +112,18 @@ outputs:
 
 */
 function maximalActivationKernel(
-kernel,
-previousFilters = null,
-currentLayerAggregation = "sum",
-previousLayerAggregation = "mean"
+  kernel,
+  previousFilters = null,
+  // currentLayerAggregation = "sum",
+  previousLayerAggregation = "mean"
 ) {
   return tf.tidy(() => {
-    let multiplied = kernel;
+    let output = kernel;
 
     if (previousFilters) {
       // Pass ReLU on the previous filters to simulate the activation
       let activatedPrev = tf.relu(previousFilters);
-      
+
       // previousFilters is [k, k, prevInChannels, prevOutChannels]. To combine them visually, we collapse the original input channels, making it [k, k, prevOutChannels] so we can pass our current kernel
       if (activatedPrev.shape.length === 4) {
           if (previousLayerAggregation == "mean") {
@@ -134,30 +134,25 @@ previousLayerAggregation = "mean"
           }
       }
       
-      // Reshape activatedPrev to [k, k, prevOutChannels, 1] so it can broadcast correctly across all the output filters (currOutChannels) of the current kernel
-      activatedPrev = activatedPrev.expandDims(-1);
-      
-      // Element-wise multiplication:
-      // activatedPrev -> [k, k, prevOutChannels,  1 ]
-      // kernel        -> [k, k, prevOutChannels, currOutChannels]
-      // multiplied    -> [k, k, prevOutChannels, currOutChannels]
-      multiplied = activatedPrev.mul(kernel);
+      // Reshape activatedPrev to [1, k, k, prevOutChannels] so it can broadcast correctly when we slide the current kernel
+      activatedPrev = activatedPrev.expandDims(0);
+
+      // Sliding kernel over maximal-relued activations of previous layer
+      output = tf.conv2d(activatedPrev, kernel, 1, 'same');
+      output = output.squeeze(0);
     }
 
-    // Aggregating depthwise (over prevOutChannels) to get a 3D tensor of shape [k, k, currOutChannels] representing the new patches
-    let aggregated;
-    if (currentLayerAggregation == "mean") {
-      aggregated = multiplied.mean(2);
-    }
-    else if (currentLayerAggregation == "sum") {
-      aggregated = multiplied.sum(2);
+    // Squeeze prevInChannels for the first layer because we dont actually convolve anything there
+    else {
+      // output = output.mean(2);
+      output = output.max(2);
     }
     
     // Normalize the final combined patches to [0, 1] range for visualization
-    const minVal = aggregated.min();
-    const maxVal = aggregated.max();
-    
-    return aggregated.sub(minVal).div(maxVal.sub(minVal));
+    const minVal = output.min();
+    const maxVal = output.max();
+
+    return output.sub(minVal).div(maxVal.sub(minVal));
     
   });
 }
@@ -267,6 +262,8 @@ export function activationOptimization(
     conv2Weights,
     conv1Weights
   );
+
+  // return [conv1ActivationImage.expandDims(0), conv2ActivationImage.expandDims(0)];
 
   return [conv1ActivationKernels.expandDims(0), conv2ActivationKernels.expandDims(0)];
 }
@@ -422,12 +419,7 @@ async function train(
 
   // Data parameters for training
   // The batch size is set to be smaller for rgb data
-  let batchSize;
-  if (model.layers[1].inputSpec[0].axes[3] == 1){
-    batchSize = 320;
-  } else {
-    batchSize = 128;
-  }
+  const batchSize = 128;
   const validationSplit = 0.1;
   const trainEpochs = 10;
 
@@ -454,11 +446,14 @@ async function train(
           await waitForResume();
         }
 
+        // Computing general activations interpretability pipeline during training
+        const maxActivations = activationOptimization(model);
+
         // Accumulating batches through epochs and updating interface logs/plots if a certain amount of batches has been processed
         trainBatchCount++;
         if (onBatchUpdate && batch % 15 === 0) {
           currentModel = await cloneModel(model);
-          onBatchUpdate(trainBatchCount, logs.loss, logs.acc);
+          onBatchUpdate(trainBatchCount, logs.loss, logs.acc, maxActivations);
         }
         await tf.nextFrame();
       },
@@ -493,10 +488,8 @@ async function train(
             color: labelColors[labels[i]],
             radius: 6
           }));
-
-          const maxActivations = activationOptimization(model);
           
-          onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc, points, maxActivations);
+          onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc, points);
         }
         testPrediction.dispose()
         testResult.forEach(t => t.dispose());
