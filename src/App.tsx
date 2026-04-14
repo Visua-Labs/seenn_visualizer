@@ -107,7 +107,6 @@ export default function App() {
     
     // Computing prediction and syncing GPU and browser data
     const prediction = model?.predict(tensor) as tf.Tensor;
-    const results = await prediction.data();
     const predictedValue = prediction.argMax(1).dataSync()[0];
     
     // Computing projection of user input on the latent space

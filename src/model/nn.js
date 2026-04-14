@@ -103,19 +103,20 @@ const IMAGE_SIZES = {
 }
 
 /*
-
+A function to compute the patterns captured by each kernel in each convolutional layer.
 
 inputs: 
-
+- kernel: all the kernels of the layer we are computing captured patterns for.
+- previousFilters: the kernel for the previous layer (if any) to be convolved by the kernels of the current layer.
+- previousLayerAggregation: when the kernels for the previous layer have prevInChannels > 1, we need to aggregate them before convolving with the current kernel. This step marks the difference between our interpretability strategy and the actual flow of a convolutional network, in which the current kernels would receive the output of convolved input from the previous layer, not the kernels themselves. 
 
 outputs:
-
+- output: a tensor of size [k, k, currOutChannels] containing the result of the aggregated -> stacked -> relu-ed kernels from the previous layer convolved by all the different filters of the current layer. The idea is to understand how each kernel of the current layer combines information from maximal image patches of the previous layer (the previous kernels themselves).
 */
 function maximalActivationKernel(
   kernel,
   previousFilters = null,
-  // currentLayerAggregation = "sum",
-  previousLayerAggregation = "mean"
+  previousLayerAggregation = "max"
 ) {
   return tf.tidy(() => {
     let output = kernel;
@@ -417,16 +418,17 @@ async function train(
   const trainData = data.getTrainData();
   const testData = data.getTestData();
 
+  // Computing general activations for interpretability pipeline one time before training effectively starts
+  let maxActivations = activationOptimization(model);
+  onBatchUpdate(0, Infinity, Infinity, maxActivations);
+
   // Data parameters for training
   // The batch size is set to be smaller for rgb data
   const batchSize = 128;
   const validationSplit = 0.1;
   const trainEpochs = 10;
 
-  const totalNumBatches = Math.ceil(trainData.xs.shape[0] * (1 - validationSplit) / batchSize) * trainEpochs;
-
   // During the long-running fit call, we include callbacks so that we can track loss and accuracy values and plot them interactively
-  let valAcc;
   let trainBatchCount = 0;
   await model.fit(trainData.xs, trainData.labels, {
     batchSize,
@@ -446,8 +448,8 @@ async function train(
           await waitForResume();
         }
 
-        // Computing general activations interpretability pipeline during training
-        const maxActivations = activationOptimization(model);
+        // Computing general activations for interpretability pipeline during training
+        maxActivations = activationOptimization(model);
 
         // Accumulating batches through epochs and updating interface logs/plots if a certain amount of batches has been processed
         trainBatchCount++;
