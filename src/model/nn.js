@@ -102,6 +102,173 @@ const IMAGE_SIZES = {
   "cifar-10": [IMAGE_H_32, IMAGE_W_32],
   "notMNIST": [IMAGE_H_28, IMAGE_W_28]
 }
+
+/*
+A function to compute the patterns captured by each kernel in each convolutional layer.
+
+inputs: 
+- kernel: all the kernels of the layer we are computing captured patterns for.
+- previousFilters: the kernel for the previous layer (if any) to be convolved by the kernels of the current layer.
+- previousLayerAggregation: when the kernels for the previous layer have prevInChannels > 1, we need to aggregate them before convolving with the current kernel. This step marks the difference between our interpretability strategy and the actual flow of a convolutional network, in which the current kernels would receive the output of convolved input from the previous layer, not the kernels themselves. 
+
+outputs:
+- output: a tensor of size [k, k, currOutChannels] containing the result of the aggregated -> stacked -> relu-ed kernels from the previous layer convolved by all the different filters of the current layer. The idea is to understand how each kernel of the current layer combines information from maximal image patches of the previous layer (the previous kernels themselves).
+*/
+function maximalActivationKernel(
+  kernel,
+  previousFilters = null,
+  previousLayerAggregation = "max"
+) {
+  return tf.tidy(() => {
+    let output = kernel;
+
+    if (previousFilters) {
+      // Pass ReLU on the previous filters to simulate the activation
+      let activatedPrev = tf.relu(previousFilters);
+
+      // previousFilters is [k, k, prevInChannels, prevOutChannels]. To combine them visually, we collapse the original input channels, making it [k, k, prevOutChannels] so we can pass our current kernel
+      if (activatedPrev.shape.length === 4) {
+          if (previousLayerAggregation == "mean") {
+            activatedPrev = activatedPrev.mean(2);
+          }
+          else if (previousLayerAggregation == "max") {
+            activatedPrev = activatedPrev.max(2);
+          }
+      }
+      
+      // Reshape activatedPrev to [1, k, k, prevOutChannels] so it can broadcast correctly when we slide the current kernel
+      activatedPrev = activatedPrev.expandDims(0);
+
+      // Sliding kernel over maximal-relued activations of previous layer
+      output = tf.conv2d(activatedPrev, kernel, 1, 'same');
+      output = output.squeeze(0);
+    }
+
+    // Use the maximum value along prevInChannels for the first layer when there are multiple input channels (max of R,G,B channels for CIFAR)
+    else {
+      // output = output.mean(2);
+      output = output.max(2);
+    }
+    
+    // Normalize the final combined patches to [0, 1] range for visualization
+    const minVal = output.min();
+    const maxVal = output.max();
+
+    return output.sub(minVal).div(maxVal.sub(minVal));
+    
+  });
+}
+
+/*
+The function to compute the maximal activation image for each of the filters in a convolutional layer. The maximal activation image is the image that would maximize the activation of a filter if it was passed through a convolutional layer with that filter as kernel.
+
+inputs: 
+- imageHeight: the height of the input image
+- imageWidth: the width of the input image
+- kernel: the weights learned by the convolution layer for which we want to compute the maximal activation image
+- aggregation: the aggregation method to combine the computed maximal activation images over the input channel of the convolutional layer
+
+outputs:
+- activationImage: a tf.Tensor of shape [imageHeight, imageWidth, kFilters] where each channel corresponds to the maximal activation image for a filter in the convolutional layer
+*/
+function maximalActivationImage(
+imageHeight,
+imageWidth,
+kernel,
+aggregation = "mean"
+) {
+  return tf.tidy(() => {
+    // Extracting useful dimensions
+    const [kHeight, kWidth, kInDepth, kFilters] = kernel.shape;
+    const outHeight = imageHeight - kHeight + 1;
+    const outWidth = imageWidth - kWidth + 1;
+    
+    // Creating an all-ones tensor [batch, height, width, channels] representing the valid sliding window positions. We just need one channel here because we are doing a transpose convolution, so all weights in the kernel are going to be multiplied (and later summed) by this single value
+    const onesInput = tf.ones([1, outHeight, outWidth, 1]);
+
+    // Since we are going to use the same all-ones image to compute the maximal activation image for all filters, we reshape the kernel to have 1 input channel and kInDepth * kFilters output channels - a shape requirement of the transpose convolution [height, width, outChannels, inChannels]
+    const reshapedKernel = kernel.reshape([kHeight, kWidth, kInDepth * kFilters, 1]);
+
+    
+    // Transposed convolution to do overlap accumulation of weights
+    const transposedConv = tf.conv2dTranspose(onesInput, reshapedKernel, [1, imageHeight, imageWidth, kInDepth * kFilters], 1, 'valid');
+
+    // Reshaping back the expected 4D layout [imageHeight, imageWidth, imageDepth, kFilters]
+    let effectiveWeights = transposedConv.reshape([imageHeight, imageWidth, kInDepth, kFilters]);
+
+    // Binary decision for maximial kernel activation based on effective weight sum
+    effectiveWeights = effectiveWeights.greater(0).cast('float32');
+
+    // Aggregation of the obtained maps over channels to get to a final maximally activated filter. Aggregation happens on axis 2 because axis 3 represents the different filter of a conv layer
+    let activationImage;
+    switch (aggregation) {
+      case "mean":
+        activationImage = effectiveWeights.mean(2);
+        break;
+      case "max":
+        activationImage = effectiveWeights.max(2);
+        break;
+      case "min":
+        activationImage = effectiveWeights.min(2);
+        break;
+      case "sum":
+        activationImage = effectiveWeights.sum(2);
+        const maxVal = activationImage.max([0, 1]);
+        activationImage = activationImage.div(maxVal);
+        break;
+    }
+
+    // Returning a tf.Tensor of shape [imageHeight, imageWidth, kFilters]
+    return activationImage;
+  });
+}
+
+/*
+Generates the maximal activation image for every filter in every convolutional layer.
+
+inputs:
+- model: the model for which we get the convolutional layers' weights (kernels).
+
+outputs:
+- An array of maximial acitvation images.
+*/
+export function activationOptimization(
+  model
+) {
+  const conv1Weights = model.getLayer("conv1").getWeights()[0];
+  const conv2Weights = model.getLayer("conv2").getWeights()[0];
+
+  // const imgHeight = model.inputs[0].shape[1];
+  // const imgWidth = model.inputs[0].shape[2];
+  
+  // const conv1ActivationImage = maximalActivationImage(
+  //   imgHeight,
+  //   imgWidth,
+  //   conv1Weights,
+  //   "mean"
+  // );
+  
+  // const conv2ActivationImage = maximalActivationImage(
+  //   conv1ActivationImage.shape[0],
+  //   conv1ActivationImage.shape[1],
+  //   conv2Weights,
+  //   "mean"
+  // );
+
+  const conv1ActivationKernels = maximalActivationKernel(
+    conv1Weights,
+  );
+  
+  const conv2ActivationKernels = maximalActivationKernel(
+    conv2Weights,
+    conv1Weights
+  );
+
+  // return [conv1ActivationImage.expandDims(0), conv2ActivationImage.expandDims(0)];
+
+  return [conv1ActivationKernels.expandDims(0), conv2ActivationKernels.expandDims(0)];
+}
+
 /* 
 Getting feature etxtraction part of a model
 
@@ -251,22 +418,17 @@ async function train(
   const trainData = data.getTrainData();
   const testData = data.getTestData();
 
+  // Computing general activations for interpretability pipeline one time before training effectively starts
+  let maxActivations = activationOptimization(model);
+  onBatchUpdate(0, Infinity, Infinity, maxActivations);
+
   // Data parameters for training
   // The batch size is set to be smaller for rgb data
-  let batchSize;
-  if (model.layers[1].inputSpec[0].axes[3] == 1){
-    batchSize = 320;
-  } else {
-    batchSize = 128;
-  }
-
+  const batchSize = 128;
   const validationSplit = 0.1;
   const trainEpochs = 10;
 
-  const totalNumBatches = Math.ceil(trainData.xs.shape[0] * (1 - validationSplit) / batchSize) * trainEpochs;
-
   // During the long-running fit call, we include callbacks so that we can track loss and accuracy values and plot them interactively
-  let valAcc;
   let trainBatchCount = 0;
   await model.fit(trainData.xs, trainData.labels, {
     batchSize,
@@ -286,11 +448,14 @@ async function train(
           await waitForResume();
         }
 
+        // Computing general activations for interpretability pipeline during training
+        maxActivations = activationOptimization(model);
+
         // Accumulating batches through epochs and updating interface logs/plots if a certain amount of batches has been processed
         trainBatchCount++;
         if (onBatchUpdate && batch % 15 === 0) {
           currentModel = await cloneModel(model);
-          onBatchUpdate(trainBatchCount, logs.loss, logs.acc);
+          onBatchUpdate(trainBatchCount, logs.loss, logs.acc, maxActivations);
         }
         await tf.nextFrame();
       },
@@ -325,6 +490,7 @@ async function train(
             color: labelColors[labels[i]],
             radius: 6
           }));
+          
           onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc, points);
         }
         testPrediction.dispose()
@@ -385,6 +551,7 @@ export async function startTraining(
     data = new NotMNISTData();
   }
   await data.load();
+
   // Creating model
   const model = createConvModel(
     rgb,
@@ -395,7 +562,7 @@ export async function startTraining(
     conv2Filters,
     dataset
   );
-
+  
   // Starting training
   await train(
     data,

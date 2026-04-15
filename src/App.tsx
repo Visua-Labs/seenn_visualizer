@@ -8,12 +8,10 @@ import * as AppElements from "./app_elements.tsx";
 import * as tf from '@tensorflow/tfjs';
 
 // For next meeting:
-// -[] Finish implementing cifar10 
-// -[] Implement the lock on every component
-// -[] Intro text for the website
-// -[] Implement the kernel optimization - tuesday
-// -[] Integrating the kernel optimization into training
-// -[] Animating the morphing of kernel optimizations 
+// - [ ] Look into gradient computation to see why first layer is changing so little
+// - [ ] Data augmentation for training. We fucking need to generalize better, what the fuck!
+// - [ ] Check prediction for custom input! Weird stuff there!
+// - [ ] Comment our new function for interpretability :)
 
 export default function App() {
   // Defining CNN training control and tracking state variables
@@ -34,9 +32,9 @@ export default function App() {
     [
       { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
       { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 0 },
-      { key: "kernel", label: "Kernel Size", min: 2, max: 7, step: 1, value: 3 },
-      { key: "filters1", label: "Filters in Conv 1", min: 4, max: 16, step: 4, value: 4 },
-      { key: "filters2", label: "Filters in Conv 2", min: 4, max: 16, step: 4, value: 4 },
+      { key: "kernel", label: "Kernel Size", min: 3, max: 9, step: 1, value: 5 },
+      { key: "filters1", label: "Filters in Conv 1", min: 4, max: 16, step: 4, value: 8 },
+      { key: "filters2", label: "Filters in Conv 2", min: 4, max: 24, step: 4, value: 12 },
     ],
   );
   
@@ -65,6 +63,7 @@ export default function App() {
   const [latentPoints, setPoints] = useState<AppElements.LatentPoint[]>([]);
   const [userLatentPoint, setUserPoint] = useState<AppElements.LatentPoint | null>(null);
 
+  const [maxActivations, setMaxActivations] = useState<tf.Tensor[]>([]);
   const [activationsUser, setActivationsUser] = useState<tf.Tensor[]>([]);
   
   // Function that updates the model whenever the value of any of the sliders change 
@@ -112,7 +111,6 @@ export default function App() {
     
     // Computing prediction and syncing GPU and browser data
     const prediction = model?.predict(tensor) as tf.Tensor;
-    const results = await prediction.data();
     const predictedValue = prediction.argMax(1).dataSync()[0];
     
     // Computing projection of user input on the latent space
@@ -149,9 +147,13 @@ export default function App() {
     setModel(null);
     // Start training process and wait (within the function) until it finishes
     await startTraining(
-      (batch: number, loss: number, acc: number) => {
+      (batch: number, loss: number, acc: number, maxActivations: tf.Tensor[]) => {
         setTrainLossData(prev => [...prev, { batch, loss }]);
         setTrainAccData(prev => [...prev, { batch, acc }]);
+        setMaxActivations(prev => {
+          prev.forEach(t => t.dispose());
+          return [...maxActivations];
+        });
       },
       (batch: number, valLoss: number, valAcc: number, points: AppElements.LatentPoint[]) => {
         setValLossData(prev => [...prev, { batch, valLoss }]);
@@ -226,6 +228,7 @@ export default function App() {
       dataset
     ));
     setPoints([]);
+    setMaxActivations([]);
     setUserPoint(null);
   }
 
@@ -483,7 +486,7 @@ export default function App() {
                 >
                   Activation Maps of Convolutional Layers
                 </div>
-                <AppElements.InfoButton text="This panel shows a computed input that would result in the maximum activation of the convolutional filters. It provides an intuitive visualization of the features that each filter is looking for in an image. This panel is only active during training and the states of the activations are a result of continous interpolation between the different steps of the training"/>
+                <AppElements.InfoButton text="This panel shows a computed input that would result in the maximum activation of the convolutional filters. It provides an intuitive visualization of the features that each filter is looking for in an image. This panel is only active during training and the states of the activations are a result of continous interpolation between the different steps of the training."/>
               </div>
                
               <div
@@ -496,8 +499,8 @@ export default function App() {
                   alignItems: "center",
                 }}
               >
-                <AppElements.ActivationGrid title="Conv Layer 1" activations={activationsUser.slice(0, 1)} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
-                <AppElements.ActivationGrid title="Conv Layer 2" activations={activationsUser.slice(0, 1)} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 1" activations={maxActivations.slice(0, 1)} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 2" activations={maxActivations.slice(1, 2)} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
               </div>
             </div>
 
@@ -530,7 +533,7 @@ export default function App() {
                 >
                   Activations on Custom Input
                 </div>
-                <AppElements.InfoButton text="This panel shows the activations of the convolutional and fully connected layers when the user provided input is passed through the network. It is only active when there is a user input and will update in real time as the user draws on the canvas"/>
+                <AppElements.InfoButton text="This panel shows the activations of the convolutional and fully connected layers when the user provided input is passed through the network. It is only active when there is a user input and will update in real time as the user draws on the canvas."/>
               </div>
      
               <div

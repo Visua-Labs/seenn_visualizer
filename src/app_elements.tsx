@@ -957,6 +957,64 @@ export function DatasetTile({
   );
 }
 
+/* 
+The function to create a gradient of 256 values from provided anchors
+
+input:
+- anchors: values to interpolate between 
+- steps: number of values to include in the palette
+
+output:
+- the interpolated color palette
+*/
+function generateContinuousPalette({
+  anchors,
+  steps = 256,
+}: {
+  anchors: number[][], 
+  steps: number,
+}) {
+  const palette = [];
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    const scaledT = t * (anchors.length - 1);
+    const index = Math.floor(scaledT);
+    const fraction = scaledT - index;
+
+    if (index >= anchors.length - 1) {
+      palette.push(anchors[anchors.length - 1]);
+      continue;
+    }
+
+    const c1 = anchors[index];
+    const c2 = anchors[index + 1];
+    
+    // Linear interpolation between the two nearest anchor colors
+    const r = Math.round(c1[0] + (c2[0] - c1[0]) * fraction);
+    const g = Math.round(c1[1] + (c2[1] - c1[1]) * fraction);
+    const b = Math.round(c1[2] + (c2[2] - c1[2]) * fraction);
+    
+    palette.push([r, g, b]);
+  }
+  return palette;
+}
+
+const VIRIDIS_ANCHORS = [
+  [68, 1, 84],     
+  [59, 82, 139],   
+  [33, 145, 140],  
+  [94, 201, 98],   
+  [253, 231, 37]   
+];
+const MAGMA_ANCHORS = [
+  [0, 0, 4],       
+  [81, 18, 124],   
+  [182, 54, 121],  
+  [251, 136, 97],  
+  [252, 253, 191]  
+];
+const CONTINUOUS_MAGMA = generateContinuousPalette({anchors: MAGMA_ANCHORS, steps: 256});
+
 /*
 Creates the activation map grid for convolutional layer interpretability
 
@@ -993,6 +1051,9 @@ export function ActivationGrid({
       const squeezedTensor = activations[0].squeeze([0]);
       const channelsArray = tf.unstack(squeezedTensor, 2);
 
+      // Create the colormap tensor once
+      const paletteTensor = tf.tensor2d(CONTINUOUS_MAGMA);
+
       // Mapping each tensor processing step into an array of promises
       const promises = channelsArray.map(async (activationTensor) => {
         const localCanvas = document.createElement("canvas");
@@ -1001,7 +1062,11 @@ export function ActivationGrid({
           const min = activationTensor.min();
           const max = activationTensor.max();
           const range = max.sub(min).add(tf.scalar(1e-7));
-          return activationTensor.sub(min).div(range).mul(255).toInt() as tf.Tensor2D;
+
+          const indices = activationTensor.sub(min).div(range).mul(255).toInt();
+          const rgbTensor = paletteTensor.gather(indices).cast('int32');
+          return rgbTensor as tf.Tensor3D;
+          // return activationTensor.sub(min).div(range).mul(255).toInt() as tf.Tensor2D;
         });
 
         // Waiting for the pixels to be drawn to the canvas
@@ -1011,7 +1076,7 @@ export function ActivationGrid({
         // Cleaning up individual tensors
         processedTensor.dispose();
         activationTensor.dispose();
-
+        
         return dataUrl;
       });
 
@@ -1019,14 +1084,15 @@ export function ActivationGrid({
       const urls = await Promise.all(promises);
       setFilterActivations(urls);
 
-      // Cleaning up individual tensor
+      // Cleaning up individual tensors
       squeezedTensor.dispose();
+      paletteTensor.dispose();
     };
 
     processActivations();
     return;
   }, [activations]);
-  
+
   return (
     <div
       style={{
@@ -1153,6 +1219,8 @@ export function FCGrid({
     return;
   }, [fcActivations]);
 
+  const isUniform = fcFilterActivations.length > 0 && fcFilterActivations.every(v => v === fcFilterActivations[0]);
+
   return (
     <div
       style={{
@@ -1187,7 +1255,14 @@ export function FCGrid({
       >
         {/* Inline function to create grid of elements. Every element has a special square for it with a label indicating the neuron number and the activation intensity of that neuron. */}
         {fcFilterActivations.map((v, i) => {
-          const bg = `rgba(255,255,255,${v+0.02})`;
+          let bg;
+          if (isUniform) {
+            bg = "rgba(255,255,255,0.05)";
+          } else {
+            const colorIndex = Math.min(255, Math.max(0, Math.floor(v * 255)));
+            const [r, g, b] = CONTINUOUS_MAGMA[colorIndex] || [0, 0, 0];
+            bg = `rgb(${r}, ${g}, ${b})`;
+          }
 
           const col = Math.floor(i / rowsPerColumn);
           const row = i % rowsPerColumn;
