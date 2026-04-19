@@ -45,7 +45,7 @@ export default function App() {
 
   const stride = getSlider("stride", 1);
   const padding = getSlider("padding", 0);
-  const kernelSize = getSlider("kernel", 3);
+  const kernelSize = getSlider("kernel", 5);
   const conv1Filters = getSlider("filters1", 4);
   const conv2Filters = getSlider("filters2", 8);
   const conv3Filters = getSlider("filters3", 8);
@@ -99,6 +99,7 @@ export default function App() {
     const outputs: tf.SymbolicTensor[] = [
       model!.getLayer("conv1").output as tf.SymbolicTensor,
       model!.getLayer("conv2").output as tf.SymbolicTensor,
+      model!.getLayer("conv3").output as tf.SymbolicTensor,
       model!.getLayer("dense1").output as tf.SymbolicTensor,
       model!.getLayer("dense2").output as tf.SymbolicTensor,
     ]

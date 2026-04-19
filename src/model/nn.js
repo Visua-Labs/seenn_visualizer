@@ -40,11 +40,11 @@ export function createConvModel(
     activation: 'relu',
     strides: stride,
   }));
-  model.add(tf.layers.maxPooling2d({
-    name: "maxpool1",
-    poolSize: 2,
-    strides: 2
-  }));
+  // model.add(tf.layers.maxPooling2d({
+  //   name: "maxpool1",
+  //   poolSize: 2,
+  //   strides: 2
+  // }));
   model.add(tf.layers.zeroPadding2d({
     padding: padding
   }))
