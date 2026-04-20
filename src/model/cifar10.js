@@ -112,4 +112,30 @@ export class CifarData {
     );
     return { xs, labels };
   }
+
+  // The function to get the training dataset and apply the augmentation to each image. It returns a tf.data.Dataset object that loads batches of augmented images and their corresponding labels.
+  getTrainDataset(batchSize = 128) {
+    const { xs, labels } = this.getTrainData();
+
+    const xsDataset = tf.data.array(xs.unstack());
+    const labelsDataset = tf.data.array(labels.unstack());
+
+    return tf.data.zip({xs: xsDataset, ys: labelsDataset})
+      .shuffle(1000)
+      .batch(batchSize)
+      .prefetch(1);
+  }
+
+  // The function to get the test dataset.
+  getTestDataset(batchSize = 128) {
+    const { xs, labels } = this.getTestData();
+
+    const xsDataset = tf.data.array(xs.unstack());
+    const labelsDataset = tf.data.array(labels.unstack());
+
+    return tf.data.zip({xs: xsDataset, ys: labelsDataset})
+      .shuffle(1000)
+      .batch(batchSize)
+      .prefetch(1);
+  }
 }

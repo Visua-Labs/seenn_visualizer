@@ -189,7 +189,6 @@ aggregation = "mean"
     // Since we are going to use the same all-ones image to compute the maximal activation image for all filters, we reshape the kernel to have 1 input channel and kInDepth * kFilters output channels - a shape requirement of the transpose convolution [height, width, outChannels, inChannels]
     const reshapedKernel = kernel.reshape([kHeight, kWidth, kInDepth * kFilters, 1]);
 
-    
     // Transposed convolution to do overlap accumulation of weights
     const transposedConv = tf.conv2dTranspose(onesInput, reshapedKernel, [1, imageHeight, imageWidth, kInDepth * kFilters], 1, 'valid');
 
@@ -423,16 +422,17 @@ async function train(
   onBatchUpdate(0, Infinity, Infinity, maxActivations);
 
   // Data parameters for training
-  // The batch size is set to be smaller for rgb data
   const batchSize = 128;
   const validationSplit = 0.1;
   const trainEpochs = 10;
 
+  // Getting the training dataset with random augmentations applied to each image. It returns a tf.data.Dataset object that loads batches of augmented images and their corresponding labels.
+  const trainDs = data.getTrainDataset(batchSize);
+  const testDs = data.getTestDataset(batchSize);
   // During the long-running fit call, we include callbacks so that we can track loss and accuracy values and plot them interactively
   let trainBatchCount = 0;
-  await model.fit(trainData.xs, trainData.labels, {
-    batchSize,
-    validationSplit,
+  await model.fitDataset(trainDs, {
+    validationData: testDs,
     epochs: trainEpochs,
     callbacks: {
       // Computations at the end of a batch
@@ -461,11 +461,12 @@ async function train(
       },
 
       // Computations at the end of an epoch
-      onEpochEnd: async (epoch, logs) => {
-        // console.log(testData.xs.gather(0).arraySync())
+      onEpochEnd: async (epoch, logs) => { 
         // Test set evaluation and projection
-        const testResult = model.evaluate(testData.xs, testData.labels);
-        const testAccPercent = testResult[1].dataSync()[0] * 100;
+        // const testResult = model.evaluate(testData.xs, testData.labels);
+        // const testAccPercent = testResult[1].dataSync()[0] * 100;
+        // const testLoss = testResult[0].dataSync()[0];
+        // const testAccPercent = testResult[1].dataSync()[0] * 100;
         
         const testPrediction = tf.tidy(() => {
           return model.predict(testData.xs)
@@ -494,7 +495,7 @@ async function train(
           onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc, points);
         }
         testPrediction.dispose()
-        testResult.forEach(t => t.dispose());
+        // testResult.forEach(t => t.dispose());
         await tf.nextFrame();
       }
     }
