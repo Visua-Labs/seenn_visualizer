@@ -427,9 +427,8 @@ async function train(
   onEpochUpdate,
 ) {
   // Configuring model's optimization strategy and which values to track
-  const learningRate = 0.003;
+  const learningRate = 0.001;
   const optimizer = tf.train.adam(learningRate);
-
   model.compile({
     optimizer,
     loss: 'categoricalCrossentropy',
@@ -447,7 +446,7 @@ async function train(
   // Data parameters for training
   const batchSize = 128;
   const validationSplit = 0.1;
-  const trainEpochs = 10;
+  const trainEpochs = 20;
 
   // Getting the training dataset with random augmentations applied to each image. It returns a tf.data.Dataset object that loads batches of augmented images and their corresponding labels.
   const trainDs = data.getTrainDataset(batchSize);
