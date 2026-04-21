@@ -3,6 +3,7 @@ import { UMAP } from 'umap-js';
 import { IMAGE_H as IMAGE_H_28, IMAGE_W as IMAGE_W_28, MnistData } from './mnist';
 import { FashionMnistData } from './fashion_mnist';
 import { IMAGE_H as IMAGE_H_32, IMAGE_W as IMAGE_W_32, CifarData } from './cifar10'; 
+import { NotMNISTData } from './notMNIST'; 
 /*
 Creating the convolutional model
 
@@ -110,7 +111,7 @@ const IMAGE_SIZES = {
   "mnist": [IMAGE_H_28, IMAGE_W_28],
   "fashion-mnist": [IMAGE_H_28, IMAGE_W_28], 
   "cifar-10": [IMAGE_H_32, IMAGE_W_32],
-  "imagenet": [IMAGE_H_32, IMAGE_W_32]
+  "notMNIST": [IMAGE_H_28, IMAGE_W_28]
 }
 
 /*
@@ -154,7 +155,7 @@ function maximalActivationKernel(
       output = output.squeeze(0);
     }
 
-    // Squeeze prevInChannels for the first layer because we dont actually convolve anything there
+    // Use the maximum value along prevInChannels for the first layer when there are multiple input channels (max of R,G,B channels for CIFAR)
     else {
       if (firstLayerAggregation == "mean") {
         output = output.mean(2);
@@ -242,7 +243,6 @@ Generates the maximal activation image for every filter in every convolutional l
 
 inputs:
 - model: the model for which we get the convolutional layers' weights (kernels).
-- dataset: a string indicating which dataset we are using at the moment so that we use the appropriate iamge size for the computations.
 
 outputs:
 - An array of maximial acitvation images.
@@ -567,8 +567,10 @@ export async function startTraining(
     data = new MnistData();
   } else if (dataset == "fashion-mnist"){
     data = new FashionMnistData();
-  } else {
+  } else if (dataset == "cifar-10"){
     data = new CifarData();
+  } else {
+    data = new NotMNISTData();
   }
   await data.load();
 

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer} from 'recharts';
 
 // @ts-ignore
 import { startTraining, resume, setPaused, setStopped, createConvModel, projectTo2D } from "./model/nn.js";
@@ -26,6 +26,7 @@ export default function App() {
 
   // Defining dataset selection state variable
   const [dataset, setDataset] = useState<AppElements.DatasetKey>("mnist");
+  const [cifarClass, setCifarClass] = useState<AppElements.CifarKey>("airplane");
   
   // Defining the hyperparameter sliders
   const [sliders, setSliders] = useState<AppElements.SliderSpec[]>(
@@ -47,9 +48,14 @@ export default function App() {
   const padding = getSlider("padding", 0);
   const kernelSize = getSlider("kernel", 5);
   const conv1Filters = getSlider("filters1", 4);
+<<<<<<< activation_optimization
   const conv2Filters = getSlider("filters2", 8);
   const conv3Filters = getSlider("filters3", 8);
   const rgb = dataset === "cifar-10" || dataset === "imagenet";
+=======
+  const conv2Filters = getSlider("filters2", 4);
+  const rgb = dataset === "cifar-10";
+>>>>>>> master
   
   // Defining the initial model for forward pass
   const [model, setModel] = useState<tf.LayersModel | null>(createConvModel(
@@ -86,10 +92,13 @@ export default function App() {
   // Handling forward passes on canvas updates
   const handleCanvasUpdate = async (canvas: HTMLCanvasElement) => {
 
-    // Converts canvas to tensor (MNIST-only for now) in a clean-GPU fashion to make sure the app doesn't crash
+    const imgSize = dataset === "cifar-10" ? 32 : 28;
+    const numChannels = dataset === "cifar-10" ? 3 : 1;
+
+    // Converts canvas to tensor in a clean-GPU fashion to make sure the app doesn't crash
     const tensor = tf.tidy(() => {
-      return tf.browser.fromPixels(canvas, 1)
-        .resizeNearestNeighbor([28, 28])
+      return tf.browser.fromPixels(canvas, numChannels)
+        .resizeNearestNeighbor([imgSize, imgSize])
         .toFloat()
         .div(tf.scalar(255.0))
         .expandDims(0);
@@ -133,7 +142,7 @@ export default function App() {
     // Manual final garbage collection of tensors
     prediction.dispose();
   };
-
+  
   // Assyncronous function to handle training when training button is clicked
   async function handleTrain() {
     setTrainingStopped(false);
@@ -258,7 +267,7 @@ export default function App() {
           gap: 18,
         }}
       >
-        {/* Title */}
+        {/* Title and subtitle */}
         <div
           style={{
             textAlign: "center",
@@ -269,11 +278,21 @@ export default function App() {
             style={{
               fontSize: 50,
               fontWeight: 800,
-              letterSpacing: 0.5
+              letterSpacing: 1.0
             }}
           >
             CNN Visualizer
           </div>
+          <div
+            style={{
+              fontSize: 18,
+              fontWeight: 300,
+              letterSpacing: 0.2,
+              textAlign: "justify",
+            }}
+          > 
+            <p>Welcome to <b>CNN Visualizer</b> by <a href="#">Visua Labs</a>! Inspired by the <a href="https://playground.tensorflow.org/#activation=tanh&batchSize=10&dataset=circle&regDataset=reg-plane&learningRate=0.03&regularizationRate=0&noise=0&networkShape=4,2&seed=0.57289&showTestData=false&discretize=false&percTrainData=50&x=true&y=true&xTimesY=false&xSquared=false&ySquared=false&cosX=false&sinX=false&cosY=false&sinY=false&collectStats=false&problem=classification&initZero=false&hideText=false">TensorFlow Playground</a> and Adam Harley's <a href="https://adamharley.com/nn_vis/cnn/3d.html">3D CNN</a>, this tool lets you see exactly what convolutional neural networks are learning. We've added a bit of our own math for a new (and fast!) way to watch every single filter evolve in real-time as the network trains. Tweak your parameters, pick a dataset, and hit ► to start! Keep in mind that these settings lock once training begins until you hit ⟳. As for custom inputs, you can hit <b>||</b> mid-training and draw a digit (or pick an image in the case of CIFAR-10) to see its activations and latent space mapping. The playground is yours: experiment, compare setups, and have as much fun as we had developing it &#128513;</p>
+          </div>        
         </div>
 
         {/* Control row */}
@@ -356,7 +375,7 @@ export default function App() {
                 </span>
               </button>
             </div>
-            <span
+            {/* <span
               style={{
                 marginTop: 5,
                 fontSize: 16,
@@ -364,7 +383,7 @@ export default function App() {
               }}
             >
               Epoch {valLossData.length+1}
-            </span>
+            </span> */}
           </div>
 
           {/* Hyperparameter sliders*/}
@@ -392,7 +411,7 @@ export default function App() {
         >
           {/* Left column with dataset selection and custom input canvas */}
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <AppElements.SquarePanel title="Dataset" subtitle={<AppElements.InfoButton text="Choose a dataset to train your CNN on." />} height={313}>
+            <AppElements.SquarePanel title="Dataset" subtitle={<AppElements.InfoButton text="Choose a dataset to train your CNN on" />} training={trainingStopped} latentLock={false} epoch={0} height={313}>
               <div
                 style={{
                   display: "grid",
@@ -419,24 +438,27 @@ export default function App() {
                 />
                 <AppElements.DatasetTile
                   training={trainingStopped}
+                  label="notMNIST"
+                  imageSrc="/notMNIST.png"
+                  selected={dataset === "notMNIST"}
+                  onClick={() => setDataset("notMNIST")}
+                />
+                <AppElements.DatasetTile
+                  training={trainingStopped}
                   label="CIFAR-10"
                   imageSrc="/cifar10.png"
                   selected={dataset === "cifar-10"}
                   onClick={() => setDataset("cifar-10")}
                 />
-                <AppElements.DatasetTile
-                  training={trainingStopped}
-                  label="ImageNet"
-                  imageSrc="/imagenet.png"
-                  selected={dataset === "imagenet"}
-                  onClick={() => setDataset("imagenet")}
-                />
               </div>
             </AppElements.SquarePanel>
-
-            <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space."/>} height={287}>
-              {!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />}
-            </AppElements.SquarePanel>
+            
+            {/* If the dataset is CIFAR-10 use buttons, otherwise use the canvas */}
+            <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} training={!trainingActive} latentLock={false} epoch={0} height={300}>
+              {dataset === "cifar-10" ? 
+                (<AppElements.CifarPanel onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} cifarClass={cifarClass} setCifarClass={setCifarClass} trainingActive={trainingActive} />) :
+                (!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />)}
+              </AppElements.SquarePanel>
           </div>
 
           {/* Activation panels stacked on top of each other */}
@@ -809,13 +831,13 @@ export default function App() {
               </div>
             </div>
 
-            <AppElements.SquarePanel title="Latent Space Projection" subtitle={<AppElements.InfoButton text="Projection of the test set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings."/>} height={410}>
+            <AppElements.SquarePanel title="Latent Space Projection" subtitle={<AppElements.InfoButton text="Projection of the test set onto a 2 dimensional plane for visualizing the latent space. Colors indicate the label of points. Some representative samples from cluster borders are shown in image format to clarify the spread of data and create a visual flow between neighbor groupings"/>} training={trainingStopped} latentLock={true} epoch={valLossData.length} height={410}>
               <AppElements.LatentSpace
                 points={latentPoints}
                 userPoint={userLatentPoint}
                 width={680}
                 height={380}
-                durationMs={600}
+                durationMs={800}
                 dataset={dataset}
               />
             </AppElements.SquarePanel>

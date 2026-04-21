@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Application, Container, Graphics, Sprite, Texture, } from "pixi.js";
 
 // @ts-ignore
-// import { startTraining } from "./model/nn.js";
+import { NOT_MNIST_LABELS } from "./model/notMNIST.js";
 
 // @ts-ignore
 import { FASHION_LABELS } from "./model/fashion_mnist.js";
@@ -23,6 +23,14 @@ export type SliderSpec = {
   step: number;
   value: number;
 };
+
+// Store the dataset labels in a map for easy access based on the dataset key
+const DATASET_LABELS = new Map<string, string[]>([
+  ["mnist", null],
+  ["fashion-mnist", FASHION_LABELS],
+  ["cifar-10", CIFAR_LABELS],
+  ["notMNIST", NOT_MNIST_LABELS]
+]);
 
 /*
 Creates a single slider div
@@ -47,9 +55,9 @@ export function SliderRow({
   return (
     <div
       style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-        gap: 50,
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
         flex: 1,
         padding: "12px 16px",
         background: "rgba(255,255,255,0.04)",
@@ -57,54 +65,77 @@ export function SliderRow({
         borderRadius: 14,
       }}
     >
-      {items.map((s) => (
-        <div 
-          key={s.key} 
-          style={{ 
-            display: "flex", 
-            flexDirection: "column", 
-            gap: 8 
-          }}
-        >
+      {/* Lock div */}
+      <div 
+        style={{
+          display: "flex",
+          justifyContent: "flex-end" 
+        }}
+      >
+        <img 
+          src={!training ? "/lock_closed.svg" : "/lock_open.svg"} 
+          alt={!training ? "Locked" : "Unlocked"} 
+          style={{ width: 20, height: 20 }} 
+        />
+      </div>
+
+      {/* Sliders div */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+          gap: 50,
+        }}
+      >
+        {items.map((s) => (
           <div 
+            key={s.key} 
             style={{ 
               display: "flex", 
-              justifyContent: "space-between", 
-              gap: 10, 
-              paddingLeft: 3 
-              }}
-            >
-            <span 
-              style={{ 
-                color: "rgba(255,255,255,0.85)", 
-                fontSize: 16, 
-                fontWeight: 400 
-              }}
-            >{s.label}</span>
-            <span 
-              style={{ 
-                color: "rgba(255,255,255,0.6)", 
-                fontSize: 16, 
-                fontWeight: 400 
-              }}
-            >{s.value}</span>
-          </div>
-
-          <input
-            type="range"
-            min={s.min}
-            max={s.max}
-            step={s.step}
-            value={s.value}
-            onChange={(e) => onChange(s.key, Number(e.target.value))}
-            style={{ 
-              width: "100%", 
-              accentColor: "#cd5ffc" 
+              flexDirection: "column", 
+              gap: 8 
             }}
-            disabled={!training}
-          />
-        </div>
-      ))}
+          >
+            <div 
+              style={{ 
+                display: "flex", 
+                justifyContent: "space-between", 
+                gap: 10, 
+                paddingLeft: 3 
+                }}
+              >
+              <span 
+                style={{ 
+                  color: "rgba(255,255,255,0.85)", 
+                  fontSize: 16, 
+                  fontWeight: 400 
+                }}
+              >{s.label}</span>
+              <span 
+                style={{ 
+                  color: "rgba(255,255,255,0.6)", 
+                  fontSize: 16, 
+                  fontWeight: 400 
+                }}
+              >{s.value}</span>
+            </div>
+
+            <input
+              type="range"
+              min={s.min}
+              max={s.max}
+              step={s.step}
+              value={s.value}
+              onChange={(e) => onChange(s.key, Number(e.target.value))}
+              style={{ 
+                width: "100%", 
+                accentColor: "#cd5ffc" 
+              }}
+              disabled={!training}
+            />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -116,6 +147,9 @@ input:
 - title: the title of the square panel 
 - subtitle: the subtitle of the square panel
 - children: the div (single child) we are going to have inside the panel
+- training: a boolean that determines whether the sliders are locked or not
+- latentLock: a boolean to indicate the created panel was the latent space one, not requiring lock rendering
+- epoch: epoch number for the case of the latent space
 - height: the height of the square panel
 
 output:
@@ -125,11 +159,17 @@ export function SquarePanel({
   title,
   subtitle,
   children,
+  training,
+  latentLock = false,
+  epoch = 0,
   height = 220,
 }: {
   title: string;
   subtitle: React.ReactNode;
   children: React.ReactNode;
+  training: boolean;
+  latentLock: boolean;
+  epoch: number;
   height: number;
 }) {
   return (
@@ -145,35 +185,64 @@ export function SquarePanel({
       }}
     >
       {(title || subtitle) && (
-        <div 
+        <div
           style={{
             display: "flex",
             flexDirection: "row",
-            gap: 10,
-            alignItems: "center"
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginLeft: "2px",
+            marginRight: "2px",
           }}
         >
-          {title && (
-            <div 
-              style={{ 
-                color: "rgba(255,255,255,0.9)", 
-                fontSize: 18, 
-                fontWeight: 600 
-              }}
-            >
-              {title}
-            </div>
-          )}
-          {subtitle && (
-            <div 
-              style={{ 
-                color: "rgba(255,255,255,0.6)", 
-                fontSize: 14 
-              }}
-            >
-              {subtitle}
-            </div>
-          )}
+          <div 
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              gap: 10,
+              alignItems: "center",
+            }}
+          >
+            {title && (
+              <div 
+                style={{ 
+                  color: "rgba(255,255,255,0.9)", 
+                  fontSize: 18, 
+                  fontWeight: 600 
+                }}
+              >
+                {title}
+              </div>
+            )}
+            {subtitle && (
+              <div 
+                style={{ 
+                  color: "rgba(255,255,255,0.6)", 
+                  fontSize: 14 
+                }}
+              >
+                {subtitle}
+              </div>
+            )}
+          </div>
+          <div>
+            {latentLock ? (
+              <div
+                style={{
+                  fontSize: 18,
+                  marginRight: 2
+                }}
+              >
+                {epoch > 0 ? "Epoch " + epoch : "No Processed Epochs"}
+              </div>
+            ): (
+              <img 
+                src={!training ? "/lock_closed.svg" : "/lock_open.svg"} 
+                alt={!training ? "Locked" : "Unlocked"} 
+                style={{ width: 20, height: 20 }} 
+              />
+            )}
+          </div>
         </div>
       )}
 
@@ -197,6 +266,160 @@ export function SquarePanel({
         >
           {children}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// Type created to keep track of CIFAR class selection
+export type CifarKey = "airplane" | "automobile" | "bird" | "cat" | "deer" | "dog" | "frog" | "horse" | "ship" | "truck";
+
+/* 
+Creates the div that contains tiles for CIFAR-10 dataset
+
+input:
+- onExport: callback function to pass the selected CIFAR image canvas to the parent component
+- setUserPoint: user drawn input projected into a latent point (or null)
+- setActivationsUser: tensor of activations for the user point 
+- cifarClass: the currently selected CIFAR class
+- setCifarClass: callback function to update the currently selected CIFAR class
+- trainingActive: boolean to indicate whether training is active or not
+
+output:
+- an interactive div with clickable tiles for the CIFAR-10 dataset samples
+ */
+export function CifarPanel({
+  onExport,
+  setUserPoint,
+  setActivationsUser,
+  cifarClass,
+  setCifarClass,
+  trainingActive
+}: {
+  onExport: (canvas: HTMLCanvasElement) => void;
+  setUserPoint: (p: LatentPoint | null) => void;
+  setActivationsUser: (tensors: tf.Tensor[]) => void;
+  cifarClass: CifarKey;
+  setCifarClass: (c: CifarKey) => void;
+  trainingActive: boolean;
+}) {
+  // State to store the index of the currently selected image
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+
+  // Set the canvas user point, activations and image index to null when the selected CIFAR class changes or when training is active
+  useEffect(() => {
+    setUserPoint(null);
+    setActivationsUser([]);
+    setSelectedIndex(null);
+  }, [trainingActive, cifarClass]);
+
+  // Function to transform the selected image to a canvas as expected by handleCanvasUpdate
+  const transformToCanvas = (img: HTMLImageElement) => {
+    const canvas = document.createElement("canvas");
+    if (!canvas) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    canvas.width = img.naturalWidth || img.width  || 32;
+    canvas.height = img.naturalHeight || img.height || 32;
+    
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    onExport(canvas);
+  };
+
+  // Canvas and buttons div
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 15, height: "100%", alignItems: "center", justifyContent: "center" }}>
+      {/* Where we create the buttons for every CIFAR-10 class */}
+      <div 
+        style={{ 
+          display: "flex", 
+          gap: 8, 
+          alignItems: "center", 
+          justifyContent: "center", 
+          flexWrap: "wrap" 
+        }}
+      >
+        {CIFAR_LABELS.map((label: string, i: number) => {
+          let isSelected = cifarClass === label;
+
+          if (trainingActive){
+            isSelected = false;
+          }
+
+          return (
+            <button
+              key={i}
+              disabled={trainingActive}
+              onClick={() => {
+                setCifarClass(label as CifarKey)
+                setSelectedIndex(null);
+                setActivationsUser([]);
+              }}
+              style={{
+                padding: "6px 10px",
+                borderRadius: 10,
+                border: `1px solid ${isSelected ? "#cd5ffc" : "rgba(255,255,255,0.12)"}`,
+                background: isSelected ? "#cd5ffc" : "rgba(255,255,255,0.06)",
+                color: isSelected ? "#ffffff" : "rgba(255,255,255,0.9)",
+                cursor: "pointer",
+                transition: "all 0.2s ease",
+                fontSize: "16px",
+              }}
+            >
+              {label.charAt(0).toUpperCase() + label.slice(1)}
+            </button>
+          );
+        })}
+      </div>
+      
+      
+      {/* Image placeholder updated to show the preview */}
+      <div style={{
+        display: "grid",
+        gridTemplateRows: "1fr 1fr",
+        gridTemplateColumns: "repeat(4, 1fr)",
+        gap: 8,
+        width: "100%",
+        height: "100%",
+        alignItems: "center", 
+        justifyContent: "center", 
+        flexWrap: "wrap" 
+        }}>
+
+        {Array.from({ length: 8 }, (_, i) => i).map((i: number) => {
+          return (
+            <div
+              key={i} 
+              style={{
+              width: "56px",
+              height: "56px",
+              display: "flex",
+              borderRadius: 10,
+              border: `3px solid ${selectedIndex === i ? "#cd5ffc" : "rgba(255,255,255,0.12)"}`,
+              background: selectedIndex === i ? "#cd5ffc" : "rgba(255,255,255,0.06)",
+              color: selectedIndex === i ? "#ffffff" : "rgba(255,255,255,0.9)",
+              cursor: "pointer",
+              transition: "all 0.2s ease",
+              flexDirection: "column",
+              alignSelf: "center",
+              overflow: "hidden",
+            }}>  
+
+              <img 
+                src={`/cifar-10-samples/${cifarClass}/img_${i}.png`} 
+                alt={`${cifarClass} preview`} 
+                onClick={(e) => {
+                  setSelectedIndex(i);
+                  transformToCanvas(e.currentTarget as HTMLImageElement);
+                }}
+                style={{ width: "100%", height: "100%", objectFit: "cover" }} 
+              />
+
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -235,8 +458,7 @@ export function DrawCanvas({
   const lastPosRef = useRef<{ x: number; y: number } | null>(null);
   const prevState = useRef<ImageData | null>(null);
   const currState = useRef<ImageData | null>(null);
-  const [currImage, updateCurrImage] = useState<Uint8ClampedArray>();
-
+  
   const [mode, setMode] = useState<ToolMode>("draw");
 
   // A function that initializes the canvas when the component is first rendered, making it fully black (blank) and setting lines to be rounded
@@ -647,7 +869,7 @@ export function EmptyCanvas({
 }
 
 // type created to keep track of dataset selection
-export type DatasetKey = "mnist" | "fashion-mnist" | "cifar-10" | "imagenet";
+export type DatasetKey = "mnist" | "fashion-mnist" | "cifar-10" | "notMNIST";
 
 /*
 Creates a button for dataset selection, so that users can decide what dataset to train the model on
@@ -1174,6 +1396,10 @@ type InternalPoint = LatentPoint & {
   sy: number;
   tx: number;
   ty: number;
+  ss: number;
+  ts: number;
+  sspa: number;
+  ssta: number;
   sprite?: Sprite;
   strokeSprite?: Sprite;
 };
@@ -1298,8 +1524,21 @@ function createStrokeTexture({
 }
 
 /*
+LatentSpace component in the website
 
-*/ 
+input:
+  - points: an array of internal latent points to be rendered and animated in the 2D plane
+  - userPoint: the point representing the user's current drawing/input in the latent space
+  - width: the fixed width of the PIXI canvas rendering area
+  - height: the fixed height of the PIXI canvas rendering area
+  - padding: the padding (in pixels) applied to the boundaries of the scatter plot
+  - durationMs: the length of interpolation/emerge animations in milliseconds
+  - backgroundColor: the hex color representation for the PIXI canvas background
+  - dataset: string identifying the dataset to apply appropriate hover labels
+
+output:
+  - A React node containing an interactive PIXI canvas that handles spatial interpolation, sprite rendering, and HTML-based hover tooltips for the visualization of the latent space
+*/
 export function LatentSpace({
   points,
   userPoint,
@@ -1318,6 +1557,7 @@ export function LatentSpace({
 
   const previousPointsRef = useRef<Map<number, InternalPoint>>(new Map());
   const animationFrameRef = useRef<number | null>(null);
+  const userAnimationFrameRef = useRef<number | null>(null);
 
   const [hovered, setHovered] = useState<HoverState | null>(null);
 
@@ -1467,10 +1707,20 @@ export function LatentSpace({
       // If point exists reuse sprite, else create a new one
       let sprite: Sprite;
       let strokeSprite: Sprite;
+
+      // Defining aesthetic and animation variables
+      const baseRadius = 30;
+      const targetScale = p.radius / baseRadius;
+      let sScale = 0;
+      let sSpriteAlpha = 0;
+      let sStrokeAlpha = 0;
       
       if (prev?.sprite && prev?.strokeSprite) {
         sprite = prev.sprite;
         strokeSprite = prev.strokeSprite
+        sScale = targetScale;
+        sSpriteAlpha = 0.75;
+        sStrokeAlpha = 0.4;
       } else {
         sprite = new Sprite(pointTexture);
         strokeSprite = new Sprite(strokeTexture);
@@ -1479,16 +1729,14 @@ export function LatentSpace({
         sprite.anchor.set(0.5);
         strokeSprite.anchor.set(0.5);
 
-        const baseRadius = 30;
+        sprite.scale.set(0);
+        strokeSprite.scale.set(0);
 
-        sprite.scale.set(p.radius/baseRadius);
-        strokeSprite.scale.set(p.radius/baseRadius);
-        
         sprite.tint = p.color;
 
-        sprite.alpha = 0.75;
-        strokeSprite.alpha = 0.4
-        
+        sprite.alpha = 0;
+        strokeSprite.alpha = 0;
+
         // Converting image tensor to data URL
         const localCanvas = document.createElement('canvas');
         
@@ -1504,38 +1752,15 @@ export function LatentSpace({
 
         // Setting point interactions
         sprite.eventMode = "static";
-        if (dataset == "mnist") {
-          sprite.on("pointerover", () => {
-            setHovered({
-              id: p.id,
-              x: sprite.x,
-              y: sprite.y,
-              label: p.label,
-              imageSrcUrl: p.imageSrcUrl,
-            });
+        sprite.on("pointerover", () => {
+          setHovered({
+            id: p.id,
+            x: sprite.x,
+            y: sprite.y,
+            label: DATASET_LABELS.get(dataset)?.[p.label as number] || p.label,
+            imageSrcUrl: p.imageSrcUrl,
           });
-        } else if(dataset == "fashion-mnist") {
-          sprite.on("pointerover", () => {
-            setHovered({
-              id: p.id,
-              x: sprite.x,
-              y: sprite.y,
-              label: FASHION_LABELS[p.label],
-              imageSrcUrl: p.imageSrcUrl,
-            });
-          });
-        } else if(dataset == "cifar-10") {
-          sprite.on("pointerover", () => {
-            setHovered({
-              id: p.id,
-              x: sprite.x,
-              y: sprite.y,
-              label: CIFAR_LABELS[p.label],
-              imageSrcUrl: p.imageSrcUrl,
-            });
-          });
-        }
-
+        });
 
         sprite.on("pointerout", () => {
           setHovered(null);
@@ -1548,30 +1773,20 @@ export function LatentSpace({
       sprite.x = prev ? prev.sx : p.tx;
       sprite.y = prev ? prev.sy : p.ty;
       strokeSprite.x = prev ? prev.sx : p.tx;
-      strokeSprite.x = prev ? prev.sy : p.ty;
+      strokeSprite.y = prev ? prev.sy : p.ty;
       nextMap.set(p.id, {
         ...p,
         sx: prev ? prev.sx : p.tx,
         sy: prev ? prev.sy : p.ty,
         tx: p.tx,
         ty: p.ty,
+        ss: sScale,
+        ts: targetScale,
+        sspa: sSpriteAlpha,
+        ssta: sStrokeAlpha,
         sprite,
         strokeSprite
       });
-    }
-
-    // If first render, return early to avoid animating non-existing movement
-    if (prevMap.size === 0) {
-      for (const point of nextMap.values()) {
-        point.sprite!.x = point.tx;
-        point.sprite!.y = point.ty;
-        point.strokeSprite!.x = point.tx;
-        point.strokeSprite!.y = point.ty;
-        point.sx = point.tx;
-        point.sy = point.ty;
-      }
-      previousPointsRef.current = nextMap;
-      return;
     }
 
     // Function to animate point movement
@@ -1583,12 +1798,20 @@ export function LatentSpace({
       const rawT = Math.min(elapsed / durationMs, 1);
       const t = easeInOutCubic({t: rawT});
 
-      // Update point sprite positions to be re-rendered during the next animation request
+      // Update point sprite positions, scales and alphas to be re-rendered during the next animation request
       for (const point of nextMap.values()) {
+        // Movement animation
         point.sprite!.x = lerp({a: point.sx, b: point.tx, t: t});
         point.sprite!.y = lerp({a: point.sy, b: point.ty, t: t});
         point.strokeSprite!.x = lerp({a: point.sx, b: point.tx, t: t});
         point.strokeSprite!.y = lerp({a: point.sy, b: point.ty, t: t});
+      
+        // Emerge animation
+        const currentScale = lerp({a: point.ss, b: point.ts, t: t});
+        point.sprite!.scale.set(currentScale);
+        point.strokeSprite!.scale.set(currentScale);
+        point.sprite!.alpha = lerp({a: point.sspa, b: 0.75, t: t});
+        point.strokeSprite!.alpha = lerp({a: point.ssta, b: 0.4, t: t});
       }
 
       // Disabling hovering during point animation
@@ -1607,6 +1830,10 @@ export function LatentSpace({
           point.sprite!.y = point.ty;
           point.strokeSprite!.x = point.tx;
           point.strokeSprite!.y = point.ty;
+          point.sprite!.scale.set(point.ts);
+          point.strokeSprite!.scale.set(point.ts);
+          point.sprite!.alpha = 0.75;
+          point.strokeSprite!.alpha = 0.4;
         }
 
         previousPointsRef.current = nextMap;
@@ -1633,6 +1860,12 @@ export function LatentSpace({
     const strokeTexture = strokeTextureRef.current;
 
     if (!app || !container || !pointTexture || !strokeTexture) return;
+
+    // Cancel old animation if new user point arrive
+    if (userAnimationFrameRef.current !== null) {
+      cancelAnimationFrame(userAnimationFrameRef.current);
+      userAnimationFrameRef.current = null;
+    }
 
     // If the point is null then remove its sprite from the embedding space
     if (normalizedUserPoint === null) {
@@ -1663,20 +1896,20 @@ export function LatentSpace({
     sprite = new Sprite(pointTexture);
     strokeSprite = new Sprite(strokeTexture);
 
-    // Setting point parameters
+    // Setting point parameters, including animation
     sprite.anchor.set(0.5);
     strokeSprite.anchor.set(0.5);
 
     const baseRadius = 30;
+    const targetScale = normalizedUserPoint.radius/baseRadius;
 
-    sprite.scale.set(normalizedUserPoint.radius/baseRadius)
-    strokeSprite.scale.set(normalizedUserPoint.radius/baseRadius)
+    sprite.scale.set(0);
+    strokeSprite.scale.set(0);
+    sprite.alpha = 0;
+    strokeSprite.alpha = 0;
 
     sprite.tint = normalizedUserPoint.color;
     strokeSprite.tint = 0xffffff;
-    
-    sprite.alpha = 0.9;
-    strokeSprite.alpha = 0.95;
 
     // Converting image tensor to data URL
     const localCanvas = document.createElement('canvas');
@@ -1698,7 +1931,7 @@ export function LatentSpace({
         id: normalizedUserPoint.id,
         x: sprite.x,
         y: sprite.y,
-        label: normalizedUserPoint.label,
+        label: DATASET_LABELS.get(dataset)?.[normalizedUserPoint.label as number] || normalizedUserPoint.label,
         imageSrcUrl: normalizedUserPoint.imageSrcUrl,
       });
     });
@@ -1712,8 +1945,39 @@ export function LatentSpace({
     strokeSprite.x = normalizedUserPoint.sx;
     strokeSprite.y = normalizedUserPoint.sy;
     container.addChild(sprite);
-    container.addChild(strokeSprite); 
-    return;
+    container.addChild(strokeSprite);
+
+    // Animate emergence of user point
+    const animStart = performance.now();
+    const animateUserPoint = (now: number) => {
+      const elapsed = now - animStart;
+      const rawT = Math.min(elapsed / durationMs, 1);
+      const t = easeInOutCubic({t: rawT});
+
+      const currentScale = targetScale * t;
+      sprite.scale.set(currentScale);
+      strokeSprite.scale.set(currentScale);
+      sprite.alpha = 0.9 * t;
+      strokeSprite.alpha = 0.95 * t;
+
+      if (rawT < 1) {
+        userAnimationFrameRef.current = requestAnimationFrame(animateUserPoint);
+      } else {
+        sprite.scale.set(targetScale);
+        strokeSprite.scale.set(targetScale);
+        sprite.alpha = 0.9;
+        strokeSprite.alpha = 0.95;
+        userAnimationFrameRef.current = null;
+      }
+    };
+
+    userAnimationFrameRef.current = requestAnimationFrame(animateUserPoint);
+
+    return () => {
+      if (userAnimationFrameRef.current !== null) {
+        cancelAnimationFrame(userAnimationFrameRef.current);
+      }
+    };
 
   }, [normalizedUserPoint]);
 
