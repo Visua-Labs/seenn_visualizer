@@ -427,7 +427,9 @@ async function train(
   onEpochUpdate,
 ) {
   // Configuring model's optimization strategy and which values to track
-  const optimizer = 'rmsprop';
+  const learningRate = 0.003;
+  const optimizer = tf.train.adam(learningRate);
+
   model.compile({
     optimizer,
     loss: 'categoricalCrossentropy',
