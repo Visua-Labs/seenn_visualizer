@@ -83,4 +83,85 @@ export class NotMNISTData {
     );
     return { xs, labels };
   }
+
+  // A function that applies random rotation and translation to an image. 
+  augmentImage(image) {
+    return tf.tidy(() => {
+      // Rotation parameters
+      const angle = 10 * Math.PI / 180;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+
+      // Translation parameters
+      const cx = IMAGE_W/2, cy = IMAGE_H/2;
+      const dx = Math.floor(Math.random() * IMAGE_W / 2) - IMAGE_W/2;
+      const dy = Math.floor(Math.random() * IMAGE_H / 2) - IMAGE_H/2;
+
+      // Scaling parameters
+      const minScale = 0.3;
+      const maxScale = 1;
+      const s = Math.random() * (maxScale - minScale) + minScale;
+      
+      // Combined inverse affine matrix: rotation + translation + scalingin one pass
+      const transformMatrix = [
+        s * cos,  s * sin, (cx - s * (cx * cos - cy * sin)) - dx,
+        s * (-sin),  s * cos, (cy + s * (cx * sin - cy * cos)) - dy,
+        0, 0
+      ];
+
+      const x = tf.image.transform(
+        image,
+        tf.tensor2d([transformMatrix], [1, 8]),
+        'bilinear',
+        'constant',
+        0,
+        [IMAGE_H, IMAGE_W]
+      );
+
+      // x of shape [IMAGE_H, IMAGE_W, 1]
+      return x.squeeze([0]);
+    });
+  }
+
+  // The function to get the training dataset and apply the augmentation to each image. It returns a tf.data.Dataset object that loads batches of augmented images and their corresponding labels.
+  getTrainDataset(batchSize = 128) {
+    const { xs, labels } = this.getTrainData();
+    const numSamples = xs.shape[0];
+
+    const self = this;
+
+    // A generator function that yields one augmented image with a label at a time.
+    const ds = tf.data.generator(function* () {
+      for (let i = 0; i < numSamples; i++) {
+        const image = tf.tidy(() => xs.slice([i, 0, 0, 0], [1, IMAGE_H, IMAGE_W, 1]));
+        const label = tf.tidy(() => labels.slice([i, 0], [1, NUM_CLASSES]).squeeze([0]));
+
+        const aug = self.augmentImage(image);
+        image.dispose();
+
+        yield {
+          xs: aug,
+          ys: label
+        };
+      }
+    });
+
+    return ds
+      .shuffle(1000)
+      .batch(batchSize)
+      .prefetch(1);
+  }
+
+  // The function to get the test dataset.
+  getTestDataset(batchSize = 128) {
+    const { xs, labels } = this.getTestData();
+
+    const xsDataset = tf.data.array(xs.unstack());
+    const labelsDataset = tf.data.array(labels.unstack());
+
+    return tf.data.zip({xs: xsDataset, ys: labelsDataset})
+      .shuffle(1000)
+      .batch(batchSize)
+      .prefetch(1);
+  }
 }
