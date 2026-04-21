@@ -48,14 +48,9 @@ export default function App() {
   const padding = getSlider("padding", 0);
   const kernelSize = getSlider("kernel", 5);
   const conv1Filters = getSlider("filters1", 4);
-<<<<<<< activation_optimization
   const conv2Filters = getSlider("filters2", 8);
   const conv3Filters = getSlider("filters3", 8);
-  const rgb = dataset === "cifar-10" || dataset === "imagenet";
-=======
-  const conv2Filters = getSlider("filters2", 4);
   const rgb = dataset === "cifar-10";
->>>>>>> master
   
   // Defining the initial model for forward pass
   const [model, setModel] = useState<tf.LayersModel | null>(createConvModel(
