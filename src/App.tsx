@@ -12,6 +12,7 @@ import * as tf from '@tensorflow/tfjs';
 // - [ ] Data augmentation for training. We fucking need to generalize better, what the fuck!
 // - [ ] Check prediction for custom input! Weird stuff there!
 // - [ ] Comment our new function for interpretability :)
+// - [ ] Fix the hover tooltip bug (right limit).
 
 export default function App() {
   // Defining CNN training control and tracking state variables
@@ -33,8 +34,9 @@ export default function App() {
       { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
       { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 0 },
       { key: "kernel", label: "Kernel Size", min: 3, max: 9, step: 1, value: 5 },
-      { key: "filters1", label: "Filters in Conv 1", min: 4, max: 16, step: 4, value: 8 },
-      { key: "filters2", label: "Filters in Conv 2", min: 4, max: 24, step: 4, value: 12 },
+      { key: "filters1", label: "Filters in Conv. 1", min: 4, max: 12, step: 4, value: 4 },
+      { key: "filters2", label: "Filters in Conv. 2", min: 8, max: 24, step: 8, value: 8 },
+      { key: "filters3", label: "Filters in Conv. 3", min: 8, max: 24, step: 8, value: 16 },
     ],
   );
   
@@ -44,10 +46,16 @@ export default function App() {
 
   const stride = getSlider("stride", 1);
   const padding = getSlider("padding", 0);
-  const kernelSize = getSlider("kernel", 3);
+  const kernelSize = getSlider("kernel", 5);
   const conv1Filters = getSlider("filters1", 4);
+<<<<<<< activation_optimization
+  const conv2Filters = getSlider("filters2", 8);
+  const conv3Filters = getSlider("filters3", 8);
+  const rgb = dataset === "cifar-10" || dataset === "imagenet";
+=======
   const conv2Filters = getSlider("filters2", 4);
   const rgb = dataset === "cifar-10";
+>>>>>>> master
   
   // Defining the initial model for forward pass
   const [model, setModel] = useState<tf.LayersModel | null>(createConvModel(
@@ -57,6 +65,7 @@ export default function App() {
         kernelSize,
         conv1Filters,
         conv2Filters,
+        conv3Filters,
         dataset
       ));
   
@@ -74,7 +83,8 @@ export default function App() {
         padding,
         kernelSize,
         conv1Filters,
-        conv2Filters, 
+        conv2Filters,
+        conv3Filters, 
         dataset
     ));
   }, [rgb, stride, padding, kernelSize, conv1Filters, conv2Filters]); 
@@ -98,6 +108,7 @@ export default function App() {
     const outputs: tf.SymbolicTensor[] = [
       model!.getLayer("conv1").output as tf.SymbolicTensor,
       model!.getLayer("conv2").output as tf.SymbolicTensor,
+      model!.getLayer("conv3").output as tf.SymbolicTensor,
       model!.getLayer("dense1").output as tf.SymbolicTensor,
       model!.getLayer("dense2").output as tf.SymbolicTensor,
     ]
@@ -170,6 +181,7 @@ export default function App() {
       kernelSize,
       conv1Filters,
       conv2Filters,
+      conv3Filters,
       dataset,
     );
     setTrainingStarted(false);
@@ -225,6 +237,7 @@ export default function App() {
       kernelSize,
       conv1Filters,
       conv2Filters,
+      conv3Filters,
       dataset
     ));
     setPoints([]);
@@ -391,7 +404,7 @@ export default function App() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "15fr 40fr 45fr",
+            gridTemplateColumns: "15fr 45fr 40fr",
             gap: 16,
             alignItems: "start",
           }}
@@ -491,16 +504,18 @@ export default function App() {
                
               <div
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(2, minmax(200px, 1fr))",
+                  display: "flex",
+                  flexDirection: "row",
                   gap: 12,
-                  overflowX: "auto",
+                  flexWrap: "wrap",
                   paddingBottom: 4,
                   alignItems: "center",
+                  justifyContent: "space-around"
                 }}
               >
                 <AppElements.ActivationGrid title="Conv Layer 1" activations={maxActivations.slice(0, 1)} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
                 <AppElements.ActivationGrid title="Conv Layer 2" activations={maxActivations.slice(1, 2)} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 3" activations={maxActivations.slice(2, 3)} count={sliders.find(slider => slider.key === "filters3")?.value} columns={8} width={95} />
               </div>
             </div>
 
@@ -539,15 +554,25 @@ export default function App() {
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(2, minmax(200px, 1fr)) min-content",
-                  gap: 12,
-                  overflowX: "auto",
-                  paddingBottom: 4,
+                  gridTemplateColumns: "80fr 20fr",
+                  gap: 16,
                   alignItems: "center",
                 }}
               >
-                <AppElements.ActivationGrid title="Conv Layer 1" activations={activationsUser.slice(0, 1)} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
-                <AppElements.ActivationGrid title="Conv Layer 2" activations={activationsUser.slice(1, 2)} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: 10,
+                    justifyContent: "space-around",
+                    alignItems: "center"
+                  }}
+                >
+                  <AppElements.ActivationGrid title="Conv Layer 1" activations={activationsUser.slice(0, 1)} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} width={40}/>
+                  <AppElements.ActivationGrid title="Conv Layer 2" activations={activationsUser.slice(1, 2)} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} width={40}/>
+                  <AppElements.ActivationGrid title="Conv Layer 3" activations={activationsUser.slice(2, 3)} count={sliders.find(slider => slider.key === "filters3")?.value} columns={8} width={95}/>
+                </div>
 
                 <div
                   style={{
@@ -557,8 +582,8 @@ export default function App() {
                     alignItems: "center",
                   }}
                 >
-                  <AppElements.FCGrid title="FC Layer 1" fcActivations={activationsUser.slice(2, 3)} count={64} />
-                  <AppElements.FCGrid title="FC Layer 2" fcActivations={activationsUser.slice(3, 4)} count={10} rowsPerColumn={10} />
+                  <AppElements.FCGrid title="FC Layer 1" fcActivations={activationsUser.slice(3, 4)} count={64} />
+                  <AppElements.FCGrid title="FC Layer 2" fcActivations={activationsUser.slice(4, 5)} count={10} rowsPerColumn={10} />
                 </div>
               </div>
             </div>

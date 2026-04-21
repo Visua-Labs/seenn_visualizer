@@ -1032,11 +1032,13 @@ export function ActivationGrid({
   activations,
   count = 24,
   columns = 3,
+  width = 45,
 }: {
   title: string;
   activations: tf.Tensor[];
   count?: number;
   columns?: number;
+  width?: number;
 }) {
   const [filterActivations, setFilterActivations] = useState<string[]>([])
 
@@ -1099,11 +1101,11 @@ export function ActivationGrid({
         background: "rgba(255,255,255,0.035)",
         border: "1px solid rgba(255,255,255,0.08)",
         borderRadius: 16,
-        padding: 12,
+        padding: 15,
         display: "flex",
         flexDirection: "column",
         gap: 10,
-        minWidth: 150,
+        width: `${width}%`
       }}
     >
       <div 
@@ -1123,7 +1125,8 @@ export function ActivationGrid({
           gap: 10,
           alignContent: "center",
           justifyContent: "center",
-          padding: 5
+          padding: 5,
+          minWidth: `${800/columns}px`
         }}
       >
         {/* Inline function to create grid of elements. Eevery element has a special square for it with a label indicating the filter number. */}

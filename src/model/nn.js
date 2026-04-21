@@ -23,8 +23,9 @@ export function createConvModel(
   stride = 1,
   padding = 0,
   kernelSize = 3,
-  conv1Filters = 32,
-  conv2Filters = 16,
+  conv1Filters = 4,
+  conv2Filters = 8,
+  conv3Filters = 8,
   dataset = "mnist"
 ) {
   const model = tf.sequential();
@@ -40,11 +41,11 @@ export function createConvModel(
     activation: 'relu',
     strides: stride,
   }));
-  model.add(tf.layers.maxPooling2d({
-    name: "maxpool1",
-    poolSize: 2,
-    strides: 2
-  }));
+  // model.add(tf.layers.maxPooling2d({
+  //   name: "maxpool1",
+  //   poolSize: 2,
+  //   strides: 2
+  // }));
   model.add(tf.layers.zeroPadding2d({
     padding: padding
   }))
@@ -55,10 +56,20 @@ export function createConvModel(
     activation: 'relu',
     strides: stride
   }));
-  model.add(tf.layers.maxPooling2d({
-    name: "maxpool2",
-    poolSize: 2,
-    strides: 2
+  // model.add(tf.layers.maxPooling2d({
+  //   name: "maxpool2",
+  //   poolSize: 2,
+  //   strides: 2
+  // }));
+  model.add(tf.layers.zeroPadding2d({
+    padding: padding
+  }))
+  model.add(tf.layers.conv2d({
+    name: "conv3",
+    kernelSize: kernelSize,
+    filters: conv3Filters,
+    activation: 'relu',
+    strides: stride
   }));
   model.add(tf.layers.flatten({}));
   model.add(tf.layers.dense({
@@ -108,8 +119,8 @@ A function to compute the patterns captured by each kernel in each convolutional
 
 inputs: 
 - kernel: all the kernels of the layer we are computing captured patterns for.
-- previousFilters: the kernel for the previous layer (if any) to be convolved by the kernels of the current layer.
-- previousLayerAggregation: when the kernels for the previous layer have prevInChannels > 1, we need to aggregate them before convolving with the current kernel. This step marks the difference between our interpretability strategy and the actual flow of a convolutional network, in which the current kernels would receive the output of convolved input from the previous layer, not the kernels themselves. 
+- previousFilters: the filter for the previous layer (if any) to be convolved by the kernels of the current layer.
+- firstLayerAggregation: when the kernels for the first layer have prevInChannels > 1, we need to aggregate them. This variable to select how we are going to compute this aggregation.
 
 outputs:
 - output: a tensor of size [k, k, currOutChannels] containing the result of the aggregated -> stacked -> relu-ed kernels from the previous layer convolved by all the different filters of the current layer. The idea is to understand how each kernel of the current layer combines information from maximal image patches of the previous layer (the previous kernels themselves).
@@ -117,7 +128,7 @@ outputs:
 function maximalActivationKernel(
   kernel,
   previousFilters = null,
-  previousLayerAggregation = "max"
+  firstLayerAggregation = "max"
 ) {
   return tf.tidy(() => {
     let output = kernel;
@@ -127,14 +138,14 @@ function maximalActivationKernel(
       let activatedPrev = tf.relu(previousFilters);
 
       // previousFilters is [k, k, prevInChannels, prevOutChannels]. To combine them visually, we collapse the original input channels, making it [k, k, prevOutChannels] so we can pass our current kernel
-      if (activatedPrev.shape.length === 4) {
-          if (previousLayerAggregation == "mean") {
-            activatedPrev = activatedPrev.mean(2);
-          }
-          else if (previousLayerAggregation == "max") {
-            activatedPrev = activatedPrev.max(2);
-          }
-      }
+      // if (activatedPrev.shape.length === 4) {
+      //     if (previousLayerAggregation == "mean") {
+      //       activatedPrev = activatedPrev.mean(2);
+      //     }
+      //     else if (previousLayerAggregation == "max") {
+      //       activatedPrev = activatedPrev.max(2);
+      //     }
+      // }
       
       // Reshape activatedPrev to [1, k, k, prevOutChannels] so it can broadcast correctly when we slide the current kernel
       activatedPrev = activatedPrev.expandDims(0);
@@ -146,8 +157,12 @@ function maximalActivationKernel(
 
     // Use the maximum value along prevInChannels for the first layer when there are multiple input channels (max of R,G,B channels for CIFAR)
     else {
-      // output = output.mean(2);
-      output = output.max(2);
+      if (firstLayerAggregation == "mean") {
+        output = output.mean(2);
+      }
+      else if (firstLayerAggregation == "max") {
+        output = output.max(2);
+      }
     }
     
     // Normalize the final combined patches to [0, 1] range for visualization
@@ -237,6 +252,7 @@ export function activationOptimization(
 ) {
   const conv1Weights = model.getLayer("conv1").getWeights()[0];
   const conv2Weights = model.getLayer("conv2").getWeights()[0];
+  const conv3Weights = model.getLayer("conv3").getWeights()[0];
 
   // const imgHeight = model.inputs[0].shape[1];
   // const imgWidth = model.inputs[0].shape[2];
@@ -261,12 +277,17 @@ export function activationOptimization(
   
   const conv2ActivationKernels = maximalActivationKernel(
     conv2Weights,
-    conv1Weights
+    conv1ActivationKernels
+  );
+
+  const conv3ActivationKernels = maximalActivationKernel(
+    conv3Weights,
+    conv2ActivationKernels
   );
 
   // return [conv1ActivationImage.expandDims(0), conv2ActivationImage.expandDims(0)];
 
-  return [conv1ActivationKernels.expandDims(0), conv2ActivationKernels.expandDims(0)];
+  return [conv1ActivationKernels.expandDims(0), conv2ActivationKernels.expandDims(0), conv3ActivationKernels.expandDims(0)];
 }
 
 /* 
@@ -528,6 +549,7 @@ export async function startTraining(
   kernelSize,
   conv1Filters,
   conv2Filters,
+  conv3Filters,
   dataset,
 ) {
   // Initializing model training tracking variables
@@ -560,6 +582,7 @@ export async function startTraining(
     kernelSize,
     conv1Filters,
     conv2Filters,
+    conv3Filters,
     dataset
   );
   
