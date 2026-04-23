@@ -38,8 +38,11 @@ export function createConvModel(
     name: "conv1",
     kernelSize: kernelSize,
     filters: conv1Filters,
-    activation: 'relu',
+    activation: 'elu',
     strides: stride,
+    kernelInitializer: 'glorotUniform',
+    biasInitializer: 'zeros',
+    // kernelRegularizer: tf.regularizers.l2({ l2: 0.01 }),
   }));
   // model.add(tf.layers.maxPooling2d({
   //   name: "maxpool1",
@@ -53,8 +56,10 @@ export function createConvModel(
     name: "conv2",
     kernelSize: kernelSize,
     filters: conv2Filters,
-    activation: 'relu',
-    strides: stride
+    activation: 'elu',
+    strides: stride,
+    kernelInitializer: 'glorotUniform',
+    biasInitializer: 'zeros'
   }));
   // model.add(tf.layers.maxPooling2d({
   //   name: "maxpool2",
@@ -68,19 +73,25 @@ export function createConvModel(
     name: "conv3",
     kernelSize: kernelSize,
     filters: conv3Filters,
-    activation: 'relu',
-    strides: stride
+    activation: 'elu',
+    strides: stride,
+    kernelInitializer: 'glorotUniform',
+    biasInitializer: 'zeros'
   }));
   model.add(tf.layers.flatten({}));
   model.add(tf.layers.dense({
     name: "dense1",
     units: 64,
-    activation: 'relu'
+    activation: 'elu',
+    kernelInitializer: 'glorotUniform',
+    biasInitializer: 'zeros'
   }));
   model.add(tf.layers.dense({
     name: "dense2",
     units: 10,
-    activation: 'softmax'
+    activation: 'softmax',
+    kernelInitializer: 'glorotUniform',
+    biasInitializer: 'zeros'
   }));
   return model;
 }
@@ -136,16 +147,6 @@ function maximalActivationKernel(
     if (previousFilters) {
       // Pass ReLU on the previous filters to simulate the activation
       let activatedPrev = tf.relu(previousFilters);
-
-      // previousFilters is [k, k, prevInChannels, prevOutChannels]. To combine them visually, we collapse the original input channels, making it [k, k, prevOutChannels] so we can pass our current kernel
-      // if (activatedPrev.shape.length === 4) {
-      //     if (previousLayerAggregation == "mean") {
-      //       activatedPrev = activatedPrev.mean(2);
-      //     }
-      //     else if (previousLayerAggregation == "max") {
-      //       activatedPrev = activatedPrev.max(2);
-      //     }
-      // }
       
       // Reshape activatedPrev to [1, k, k, prevOutChannels] so it can broadcast correctly when we slide the current kernel
       activatedPrev = activatedPrev.expandDims(0);
@@ -168,6 +169,8 @@ function maximalActivationKernel(
     // Normalize the final combined patches to [0, 1] range for visualization
     const minVal = output.min();
     const maxVal = output.max();
+
+    console.log(output.arraySync())
 
     return output.sub(minVal).div(maxVal.sub(minVal));
     
