@@ -435,27 +435,25 @@ async function train(
     loss: 'categoricalCrossentropy',
     metrics: ['accuracy'],
   });
-
-  // Getting train and test data
-  const trainData = data.getTrainData();
-  const testData = data.getTestData();
-
   // Computing general activations for interpretability pipeline one time before training effectively starts
   let maxActivations = activationOptimization(model);
   onBatchUpdate(0, Infinity, Infinity, maxActivations);
 
   // Data parameters for training
   const batchSize = 128;
-  const validationSplit = 0.1;
   const trainEpochs = 10;
+
+  // Getting test data for rpojecting on the latent space
+  const testData = data.getTestData();
 
   // Getting the training dataset with random augmentations applied to each image. It returns a tf.data.Dataset object that loads batches of augmented images and their corresponding labels.
   const trainDs = data.getTrainDataset(batchSize);
-  const testDs = data.getTestDataset(batchSize);
+  const valDs = data.getValDataset(batchSize);
+
   // During the long-running fit call, we include callbacks so that we can track loss and accuracy values and plot them interactively
   let trainBatchCount = 0;
   await model.fitDataset(trainDs, {
-    validationData: testDs,
+    validationData: valDs,
     epochs: trainEpochs,
     callbacks: {
       // Computations at the end of a batch
@@ -555,6 +553,9 @@ export async function startTraining(
   conv3Filters,
   dataset,
 ) {
+  // Setting the validation set split to 10% of the training data before loading
+  const validationSplit = 0.1;
+
   // Initializing model training tracking variables
   trainingStopped = false;
   isPaused = false;
@@ -575,7 +576,7 @@ export async function startTraining(
   } else {
     data = new NotMNISTData();
   }
-  await data.load();
+  await data.load(validationSplit);
 
   // Creating model
   const model = createConvModel(

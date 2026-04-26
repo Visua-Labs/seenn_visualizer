@@ -33,7 +33,7 @@ export class CifarData {
   constructor() {}
 
   // Method that loads the CIFAR-10 data and splits them into train/test sets
-  async load() {
+  async load(validationSplit = 0.1) {
     // Fetch all 6 binary files in parallel
     // Resolves when all promises are resolved
     // Order of the responses corresponds to order of the promises
@@ -59,8 +59,8 @@ export class CifarData {
     }
 
     // Allocate output arrays
-    const images = new Float32Array(NUM_DATASET_ELEMENTS * IMAGE_SIZE);
-    const labels = new Uint8Array(NUM_DATASET_ELEMENTS * NUM_CLASSES);
+    this.images = new Float32Array(NUM_DATASET_ELEMENTS * IMAGE_SIZE);
+    this.labels = new Uint8Array(NUM_DATASET_ELEMENTS * NUM_CLASSES);
 
     // Parse each record: 1 label byte + 3072 pixel bytes (planar: 1024 R, 1024 G, 1024 B)
     // Reorder from planar to interleaved ([R, G, B], [R, G, B], ...) as TensorFlow.js expects
@@ -69,22 +69,60 @@ export class CifarData {
 
       // One-hot encode the label
       const label = raw[recordOffset];
-      labels[i * NUM_CLASSES + label] = 1;
+      this.labels[i * NUM_CLASSES + label] = 1;
 
       // Reorder channels: planar → interleaved
       for (let px = 0; px < IMAGE_H * IMAGE_W; px++) {
-        images[i * IMAGE_SIZE + px * 3] = raw[recordOffset + 1 + px] / 255; // R
-        images[i * IMAGE_SIZE + px * 3 + 1] = raw[recordOffset + 1 + px + 1024] / 255; // G
-        images[i * IMAGE_SIZE + px * 3 + 2] = raw[recordOffset + 1 + px + 2048] / 255; // B
+        this.images[i * IMAGE_SIZE + px * 3] = raw[recordOffset + 1 + px] / 255; // R
+        this.images[i * IMAGE_SIZE + px * 3 + 1] = raw[recordOffset + 1 + px + 1024] / 255; // G
+        this.images[i * IMAGE_SIZE + px * 3 + 2] = raw[recordOffset + 1 + px + 2048] / 255; // B
       }
     }
 
-    // Slice into train / test sets
-    this.trainImages = images.slice(0, IMAGE_SIZE * NUM_TRAIN_ELEMENTS);
-    this.testImages  = images.slice(IMAGE_SIZE * NUM_TRAIN_ELEMENTS);
+    // Compute the number of val elements and test elements based on the validation split
+    const numValElements = Math.floor(NUM_TRAIN_ELEMENTS * validationSplit);
+    const numTrainElements = NUM_TRAIN_ELEMENTS - numValElements;
 
-    this.trainLabels = labels.slice(0, NUM_CLASSES * NUM_TRAIN_ELEMENTS);
-    this.testLabels  = labels.slice(NUM_CLASSES * NUM_TRAIN_ELEMENTS);
+    // Create an array of indices from 0 to NUM_TRAIN_ELEMENTS - 1 to store the order of data points after shuffling.
+    const indices = new Uint32Array(NUM_TRAIN_ELEMENTS);
+    for (let i = 0; i < NUM_TRAIN_ELEMENTS; i++) {
+      indices[i] = i;
+    }
+
+    // Shuffle indices of the train split
+    for (let i = NUM_TRAIN_ELEMENTS - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+
+    // Create new arrays for train and validation sets
+    this.trainImages = new Float32Array(numTrainElements * IMAGE_SIZE);
+    this.trainLabels = new Uint8Array(numTrainElements * NUM_CLASSES);
+    this.valImages = new Float32Array(numValElements * IMAGE_SIZE);
+    this.valLabels = new Uint8Array(numValElements * NUM_CLASSES);
+
+    for (let i = 0; i < NUM_TRAIN_ELEMENTS; i++) {
+      const sourceIdx = indices[i];
+      const isVal = i >= numTrainElements;
+      const targetIdx = isVal ? i - numTrainElements : i;
+      
+      const targetImg = isVal ? this.valImages : this.trainImages;
+      const targetLab = isVal ? this.valLabels : this.trainLabels;
+
+      // Use .set() with .subarray() 
+      // .subarray() does NOT copy memory; it creates a "view", making this very fast
+      targetImg.set(
+        this.images.subarray(sourceIdx * IMAGE_SIZE, (sourceIdx + 1) * IMAGE_SIZE),
+        targetIdx * IMAGE_SIZE
+      );
+      targetLab.set(
+        this.labels.subarray(sourceIdx * NUM_CLASSES, (sourceIdx + 1) * NUM_CLASSES),
+        targetIdx * NUM_CLASSES
+      );
+    }
+    // Slice into test set
+    this.testImages  = this.images.slice(IMAGE_SIZE * NUM_TRAIN_ELEMENTS);
+    this.testLabels  = this.labels.slice(NUM_CLASSES * NUM_TRAIN_ELEMENTS);
   }
 
   // Get all training data as a data tensor and a labels tensor. It returns a datatensor of shape [numTrainExamples, 32, 32, 3] and a labels tensor of shape [numTrainExamples, 10]
@@ -98,6 +136,19 @@ export class CifarData {
       [this.trainLabels.length / NUM_CLASSES, NUM_CLASSES]
     );
     return { xs, labels };
+  }
+
+  // Get all validation data as a data tensor and a labels tensor. It returns a datatensor of shape [numValElements, 28, 28, 1] and a labels tensor of shape [numValElements, 10]
+  getValData() {
+    const xs = tf.tensor4d(
+      this.valImages, 
+      [this.valImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, IMAGE_CHANNELS]
+    );
+    const labels = tf.tensor2d(
+      this.valLabels, 
+      [this.valLabels.length / NUM_CLASSES, NUM_CLASSES]
+    );
+    return {xs, labels};
   }
 
   // Get all test data as a data tensor and a labels tensor. It returns a datatensor of shape [numTestExamples, 32, 32, 3] and a labels tensor of shape [numTrainExamples, 10]
@@ -120,6 +171,19 @@ export class CifarData {
     const xsDataset = tf.data.array(xs.unstack());
     const labelsDataset = tf.data.array(labels.unstack());
 
+    return tf.data.zip({xs: xsDataset, ys: labelsDataset})
+      .shuffle(1000)
+      .batch(batchSize)
+      .prefetch(1);
+  }
+
+  // The function to get the validation dataset.
+  getValDataset(batchSize = 128) {
+    const { xs, labels } = this.getValData();
+
+    const xsDataset = tf.data.array(xs.unstack());
+    const labelsDataset = tf.data.array(labels.unstack());
+    
     return tf.data.zip({xs: xsDataset, ys: labelsDataset})
       .shuffle(1000)
       .batch(batchSize)

@@ -27,7 +27,7 @@ export class FashionMnistData {
   constructor() {}
 
   // Method to load Fashion-MNIST sprited image
-  async load() {
+  async load(validationSplit = 0.1) {
     const img = new Image();
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
@@ -73,30 +73,94 @@ export class FashionMnistData {
 
     // Actually fetching images and labels
     const labelsRequest = fetch(FASHION_MNIST_LABELS_PATH);
-    const [imgResponse, labelsResponse] = await Promise.all([imgRequest, labelsRequest]);
+    const [_, labelsResponse] = await Promise.all([imgRequest, labelsRequest]);
 
     // Creating the labels' dataset
     this.datasetLabels = new Uint8Array(await labelsResponse.arrayBuffer());
 
-    // Slicing the the images and labels into train and test sets
-    this.trainImages = this.datasetImages.slice(0, IMAGE_SIZE * NUM_TRAIN_ELEMENTS);
-    this.testImages = this.datasetImages.slice(IMAGE_SIZE * NUM_TRAIN_ELEMENTS);
+    // Compute the number of val elements and test elements based on the validation split
+    const numValElements = Math.floor(NUM_TRAIN_ELEMENTS * validationSplit);
+    const numTrainElements = NUM_TRAIN_ELEMENTS - numValElements;
 
-    this.trainLabels = this.datasetLabels.slice(0, NUM_CLASSES * NUM_TRAIN_ELEMENTS);
+    // Create an array of indices from 0 to NUM_TRAIN_ELEMENTS - 1 to store the order of data points after shuffling.
+    const indices = new Uint32Array(NUM_TRAIN_ELEMENTS);
+    for (let i = 0; i < NUM_TRAIN_ELEMENTS; i++) {
+      indices[i] = i;
+    }
+
+    // Shuffle indices of the train split
+    for (let i = NUM_TRAIN_ELEMENTS - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+
+    // Slicing the the images and labels into train and test sets
+    this.trainImages = new Float32Array(numTrainElements * IMAGE_SIZE);
+    this.trainLabels = new Uint8Array(numTrainElements * NUM_CLASSES);
+    this.valImages = new Float32Array(numValElements * IMAGE_SIZE);
+    this.valLabels = new Uint8Array(numValElements * NUM_CLASSES);
+
+    for (let i = 0; i < NUM_TRAIN_ELEMENTS; i++) {
+      const sourceIdx = indices[i];
+      const isVal = i >= numTrainElements;
+      const targetIdx = isVal ? i - numTrainElements : i;
+      
+      const targetImg = isVal ? this.valImages : this.trainImages;
+      const targetLab = isVal ? this.valLabels : this.trainLabels;
+
+      // Use .set() with .subarray() 
+      // .subarray() does NOT copy memory; it creates a "view", making this very fast
+      targetImg.set(
+        this.datasetImages.subarray(sourceIdx * IMAGE_SIZE, (sourceIdx + 1) * IMAGE_SIZE),
+        targetIdx * IMAGE_SIZE
+      );
+      targetLab.set(
+        this.datasetLabels.subarray(sourceIdx * NUM_CLASSES, (sourceIdx + 1) * NUM_CLASSES),
+        targetIdx * NUM_CLASSES
+      );
+    }
+
+    // Slicing the the images and labels into train and test sets
+    this.testImages = this.datasetImages.slice(IMAGE_SIZE * NUM_TRAIN_ELEMENTS);
     this.testLabels = this.datasetLabels.slice(NUM_CLASSES * NUM_TRAIN_ELEMENTS);
   }
 
-  // Get all training data as a data tensor and a labels tensor. It returns a datatensor of shape [numTrainExamples, 28, 28, 1] and a labels tensor of shape [numTrainExamples, 10]
+  // Get all training data as a data tensor and a labels tensor. It returns a datatensor of shape [numTrainElements, 28, 28, 1] and a labels tensor of shape [numTrainElements, 10]
   getTrainData() {
-    const xs = tf.tensor4d(this.trainImages, [this.trainImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]);
-    const labels = tf.tensor2d(this.trainLabels, [this.trainLabels.length / NUM_CLASSES, NUM_CLASSES]);
+    const xs = tf.tensor4d(
+      this.trainImages, 
+      [this.trainImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]
+    );
+    const labels = tf.tensor2d(
+      this.trainLabels, 
+      [this.trainLabels.length / NUM_CLASSES, NUM_CLASSES]
+    );
     return {xs, labels};
   }
 
+  // Get all validation data as a data tensor and a labels tensor. It returns a datatensor of shape [numValElements, 28, 28, 1] and a labels tensor of shape [numValElements, 10]
+  getValData() {
+      const xs = tf.tensor4d(
+        this.valImages, 
+        [this.valImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]
+      );
+      const labels = tf.tensor2d(
+        this.valLabels, 
+        [this.valLabels.length / NUM_CLASSES, NUM_CLASSES]
+      );
+      return {xs, labels};
+    }
+
   // Get all test data as a data tensor and a labels tensor. It returns a datatensor of shape [numTestExamples, 28, 28, 1] and a labels tensor of shape [numTestExamples, 10]
   getTestData() {
-    const xs = tf.tensor4d(this.testImages, [this.testImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]);
-    const labels = tf.tensor2d(this.testLabels, [this.testLabels.length / NUM_CLASSES, NUM_CLASSES]);
+    const xs = tf.tensor4d(
+      this.testImages, 
+      [this.testImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]
+    );
+    const labels = tf.tensor2d(
+      this.testLabels, 
+      [this.testLabels.length / NUM_CLASSES, NUM_CLASSES]
+    );
     return {xs, labels};
   }
 
@@ -110,15 +174,19 @@ export class FashionMnistData {
 
       // Translation parameters
       const cx = IMAGE_W/2, cy = IMAGE_H/2;
-      const dx = Math.floor(Math.random() * IMAGE_W / 2) - IMAGE_W/2;
-      const dy = Math.floor(Math.random() * IMAGE_H / 2) - IMAGE_H/2;
+      const dx = 0;
+      const dy = 0;
+      // const dx = Math.floor(Math.random() * IMAGE_W / 2) - IMAGE_W/2;
+      // const dy = Math.floor(Math.random() * IMAGE_H / 2) - IMAGE_H/2;
 
       // Scaling parameters
-      const s = 1; 
+      const minScale = 0.5;
+      const maxScale = 1.0;
+      const s = Math.random() * (maxScale - minScale) + minScale;
       
       // Combined inverse affine matrix: rotation + translation + scalingin one pass
       const transformMatrix = [
-        s * cos,  s * sin, (cx - s * (cx * cos - cy * sin)) - dx,
+        s * cos,  s * sin, (cx - s * (cx * cos + cy * sin)) - dx,
         s * (-sin),  s * cos, (cy + s * (cx * sin - cy * cos)) - dy,
         0, 0
       ];
@@ -164,6 +232,19 @@ export class FashionMnistData {
       .shuffle(1000)
       .batch(batchSize)
       .prefetch(1);
+  }
+
+  // The function to get the validation dataset.
+  getValDataset(batchSize = 128) {
+      const { xs, labels } = this.getValData();
+  
+      const xsDataset = tf.data.array(xs.unstack());
+      const labelsDataset = tf.data.array(labels.unstack());
+      
+      return tf.data.zip({xs: xsDataset, ys: labelsDataset})
+        .shuffle(1000)
+        .batch(batchSize)
+        .prefetch(1);
   }
 
   // The function to get the test dataset.
