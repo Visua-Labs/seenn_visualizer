@@ -180,8 +180,8 @@ export class FashionMnistData {
       // const dy = Math.floor(Math.random() * IMAGE_H / 2) - IMAGE_H/2;
 
       // Scaling parameters
-      const minScale = 0.5;
-      const maxScale = 1.0;
+      const minScale = 1;
+      const maxScale = 1.5;
       const s = Math.random() * (maxScale - minScale) + minScale;
       
       // Combined inverse affine matrix: rotation + translation + scalingin one pass

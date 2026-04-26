@@ -147,8 +147,8 @@ export class NotMNISTData {
       const cx = IMAGE_W/2, cy = IMAGE_H/2;
 
       // Scaling parameters
-      const minScale = 0.7;
-      const maxScale = 1;
+      const minScale = 1;
+      const maxScale = 1.5;
       const s = Math.random() * (maxScale - minScale) + minScale;
       
       // Combined inverse affine matrix: rotation + translation + scalingin one pass
