@@ -111,23 +111,23 @@ export class MnistData {
   augmentImage(image) {
     return tf.tidy(() => {
       // Rotation parameters
-      const angle = (Math.random() * 40 - 20) * Math.PI / 180;
+      const angle = (Math.random() * 30 - 15) * Math.PI / 180;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
 
       // Translation parameters
       const cx = IMAGE_W/2, cy = IMAGE_H/2;
-      const dx = Math.floor(Math.random() * IMAGE_W / 2) - IMAGE_W/2;
-      const dy = Math.floor(Math.random() * IMAGE_H / 2) - IMAGE_H/2;
+      const dx = Math.floor(Math.random() * 2*IMAGE_W/3) - IMAGE_W/3;
+      const dy = Math.floor(Math.random() * 2*IMAGE_H/3) - IMAGE_H/3;
 
       // Scaling parameters
-      const minScale = 0.5;
-      const maxScale = 2.0;
+      const minScale = 0.8;
+      const maxScale = 1.5;
       const s = Math.random() * (maxScale - minScale) + minScale;
       
       // Combined inverse affine matrix: rotation + translation + scalingin one pass
       const transformMatrix = [
-        s * cos,  s * sin, (cx - s * (cx * cos - cy * sin)) - dx,
+        s * cos,  s * sin, (cx - s * (cx * cos + cy * sin)) - dx,
         s * (-sin),  s * cos, (cy + s * (cx * sin - cy * cos)) - dy,
         0, 0
       ];
@@ -172,7 +172,7 @@ export class MnistData {
     return ds
       .shuffle(1000)
       .batch(batchSize)
-      .prefetch(1);
+      .prefetch(2);
   }
 
   // The function to get the test dataset.

@@ -88,23 +88,23 @@ export class NotMNISTData {
   augmentImage(image) {
     return tf.tidy(() => {
       // Rotation parameters
-      const angle = 10 * Math.PI / 180;
+      const angle = (Math.random() * 20 - 10) * Math.PI / 180;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
 
       // Translation parameters
       const cx = IMAGE_W/2, cy = IMAGE_H/2;
-      const dx = Math.floor(Math.random() * IMAGE_W / 2) - IMAGE_W/2;
-      const dy = Math.floor(Math.random() * IMAGE_H / 2) - IMAGE_H/2;
+      const dx = Math.floor(Math.random() * IMAGE_W / 2) - IMAGE_W/4;
+      const dy = Math.floor(Math.random() * IMAGE_H / 2) - IMAGE_H/4;
 
       // Scaling parameters
-      const minScale = 0.3;
-      const maxScale = 1;
+      const minScale = 1.0;
+      const maxScale = 2.0;
       const s = Math.random() * (maxScale - minScale) + minScale;
       
       // Combined inverse affine matrix: rotation + translation + scalingin one pass
       const transformMatrix = [
-        s * cos,  s * sin, (cx - s * (cx * cos - cy * sin)) - dx,
+        s * cos,  s * sin, (cx - s * (cx * cos + cy * sin)) - dx,
         s * (-sin),  s * cos, (cy + s * (cx * sin - cy * cos)) - dy,
         0, 0
       ];
