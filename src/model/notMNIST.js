@@ -6,9 +6,9 @@ export const IMAGE_W = 28;
 const IMAGE_CHANNELS = 1;
 const IMAGE_SIZE = IMAGE_H * IMAGE_W * IMAGE_CHANNELS;
 const NUM_CLASSES = 10;
-const NUM_TRAIN_ELEMENTS = 18224; 
+const NUM_TRAIN_ELEMENTS_FULL = 18224; 
 const NUM_TEST_ELEMENTS = 500;
-const NUM_DATASET_ELEMENTS = NUM_TRAIN_ELEMENTS + NUM_TEST_ELEMENTS;
+const NUM_DATASET_ELEMENTS = NUM_TRAIN_ELEMENTS_FULL + NUM_TEST_ELEMENTS;
 
 const NOT_MNIST_IMAGES_PATH = '/notMNIST_small/images.bin';
 const NOT_MNIST_LABELS_PATH = '/notMNIST_small/labels.bin';
@@ -51,17 +51,17 @@ export class NotMNISTData {
     this.datasetLabels = labels;
 
     // Compute the number of val elements and test elements based on the validation split
-    const numValElements = Math.floor(NUM_TRAIN_ELEMENTS * validationSplit);
-    const numTrainElements = NUM_TRAIN_ELEMENTS - numValElements;
+    const numValElements = Math.floor(NUM_TRAIN_ELEMENTS_FULL * validationSplit);
+    const numTrainElements = NUM_TRAIN_ELEMENTS_FULL - numValElements;
 
-    // Create an array of indices from 0 to NUM_TRAIN_ELEMENTS - 1 to store the order of data points after shuffling.
-    const indices = new Uint32Array(NUM_TRAIN_ELEMENTS);
-    for (let i = 0; i < NUM_TRAIN_ELEMENTS; i++) {
+    // Create an array of indices from 0 to NUM_TRAIN_ELEMENTS_FULL - 1 to store the order of data points after shuffling.
+    const indices = new Uint32Array(NUM_TRAIN_ELEMENTS_FULL);
+    for (let i = 0; i < NUM_TRAIN_ELEMENTS_FULL; i++) {
       indices[i] = i;
     }
     
     // Shuffle indices of the train split
-    for (let i = NUM_TRAIN_ELEMENTS - 1; i > 0; i--) {
+    for (let i = NUM_TRAIN_ELEMENTS_FULL - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [indices[i], indices[j]] = [indices[j], indices[i]];
     }
@@ -72,7 +72,7 @@ export class NotMNISTData {
     this.valImages = new Float32Array(numValElements * IMAGE_SIZE);
     this.valLabels = new Uint8Array(numValElements * NUM_CLASSES);
 
-    for (let i = 0; i < NUM_TRAIN_ELEMENTS; i++) {
+    for (let i = 0; i < NUM_TRAIN_ELEMENTS_FULL; i++) {
       const sourceIdx = indices[i];
       const isVal = i >= numTrainElements;
       const targetIdx = isVal ? i - numTrainElements : i;
@@ -80,8 +80,6 @@ export class NotMNISTData {
       const targetImg = isVal ? this.valImages : this.trainImages;
       const targetLab = isVal ? this.valLabels : this.trainLabels;
 
-      // Use .set() with .subarray() 
-      // .subarray() does NOT copy memory; it creates a "view", making this very fast
       targetImg.set(
         this.datasetImages.subarray(sourceIdx * IMAGE_SIZE, (sourceIdx + 1) * IMAGE_SIZE),
         targetIdx * IMAGE_SIZE
@@ -92,8 +90,8 @@ export class NotMNISTData {
       );
     }
     // Slice into test set
-    this.testImages = this.datasetImages.slice(IMAGE_SIZE * NUM_TRAIN_ELEMENTS);
-    this.testLabels = this.datasetLabels.slice(NUM_CLASSES * NUM_TRAIN_ELEMENTS);
+    this.testImages = this.datasetImages.slice(IMAGE_SIZE * NUM_TRAIN_ELEMENTS_FULL);
+    this.testLabels = this.datasetLabels.slice(NUM_CLASSES * NUM_TRAIN_ELEMENTS_FULL);
   }
 
   // Get all training data as a data tensor and a labels tensor. It returns a datatensor of shape [numTrainExamples, 32, 32, 3] and a labels tensor of shape [numTrainExamples, 10]
@@ -139,22 +137,24 @@ export class NotMNISTData {
   augmentImage(image) {
     return tf.tidy(() => {
       // Rotation parameters
-      const angle = 10 * Math.PI / 180;
+      const angle = (Math.random() * 20 - 10) * Math.PI / 180;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
 
       // Translation parameters
       const cx = IMAGE_W/2, cy = IMAGE_H/2;
+      const dx = Math.floor(Math.random() * IMAGE_W / 2) - IMAGE_W/4;
+      const dy = Math.floor(Math.random() * IMAGE_H / 2) - IMAGE_H/4;
 
       // Scaling parameters
-      const minScale = 1;
-      const maxScale = 1.5;
+      const minScale = 1.0;
+      const maxScale = 2.0;
       const s = Math.random() * (maxScale - minScale) + minScale;
       
       // Combined inverse affine matrix: rotation + translation + scalingin one pass
       const transformMatrix = [
-        s * cos,  s * sin, (cx - s * (cx * cos + cy * sin)),
-        s * (-sin),  s * cos, (cy + s * (cx * sin - cy * cos)),
+        s * cos,  s * sin, (cx - s * (cx * cos + cy * sin)) - dx,
+        s * (-sin),  s * cos, (cy + s * (cx * sin - cy * cos)) - dy,
         0, 0
       ];
       

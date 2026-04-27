@@ -7,9 +7,9 @@ const IMAGE_CHANNELS = 3;
 const IMAGE_SIZE = IMAGE_H * IMAGE_W * IMAGE_CHANNELS; // 3072
 const NUM_CLASSES = 10;
 const RECORD_SIZE = 1 + IMAGE_SIZE; // 3073
-const NUM_TRAIN_ELEMENTS = 59500;
+const NUM_TRAIN_ELEMENTS_FULL = 59500;
 const NUM_TEST_ELEMENTS = 500;
-const NUM_DATASET_ELEMENTS = NUM_TRAIN_ELEMENTS + NUM_TEST_ELEMENTS;
+const NUM_DATASET_ELEMENTS = NUM_TRAIN_ELEMENTS_FULL + NUM_TEST_ELEMENTS;
 
 const CIFAR_TRAIN_PATHS = [
   '/cifar-10-batches-bin/data_batch_1.bin',
@@ -80,17 +80,17 @@ export class CifarData {
     }
 
     // Compute the number of val elements and test elements based on the validation split
-    const numValElements = Math.floor(NUM_TRAIN_ELEMENTS * validationSplit);
-    const numTrainElements = NUM_TRAIN_ELEMENTS - numValElements;
+    const numValElements = Math.floor(NUM_TRAIN_ELEMENTS_FULL * validationSplit);
+    const numTrainElements = NUM_TRAIN_ELEMENTS_FULL - numValElements;
 
-    // Create an array of indices from 0 to NUM_TRAIN_ELEMENTS - 1 to store the order of data points after shuffling.
-    const indices = new Uint32Array(NUM_TRAIN_ELEMENTS);
-    for (let i = 0; i < NUM_TRAIN_ELEMENTS; i++) {
+    // Create an array of indices from 0 to NUM_TRAIN_ELEMENTS_FULL - 1 to store the order of data points after shuffling.
+    const indices = new Uint32Array(NUM_TRAIN_ELEMENTS_FULL);
+    for (let i = 0; i < NUM_TRAIN_ELEMENTS_FULL; i++) {
       indices[i] = i;
     }
 
     // Shuffle indices of the train split
-    for (let i = NUM_TRAIN_ELEMENTS - 1; i > 0; i--) {
+    for (let i = NUM_TRAIN_ELEMENTS_FULL - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [indices[i], indices[j]] = [indices[j], indices[i]];
     }
@@ -101,7 +101,7 @@ export class CifarData {
     this.valImages = new Float32Array(numValElements * IMAGE_SIZE);
     this.valLabels = new Uint8Array(numValElements * NUM_CLASSES);
 
-    for (let i = 0; i < NUM_TRAIN_ELEMENTS; i++) {
+    for (let i = 0; i < NUM_TRAIN_ELEMENTS_FULL; i++) {
       const sourceIdx = indices[i];
       const isVal = i >= numTrainElements;
       const targetIdx = isVal ? i - numTrainElements : i;
@@ -109,8 +109,6 @@ export class CifarData {
       const targetImg = isVal ? this.valImages : this.trainImages;
       const targetLab = isVal ? this.valLabels : this.trainLabels;
 
-      // Use .set() with .subarray() 
-      // .subarray() does NOT copy memory; it creates a "view", making this very fast
       targetImg.set(
         this.images.subarray(sourceIdx * IMAGE_SIZE, (sourceIdx + 1) * IMAGE_SIZE),
         targetIdx * IMAGE_SIZE
@@ -121,8 +119,8 @@ export class CifarData {
       );
     }
     // Slice into test set
-    this.testImages  = this.images.slice(IMAGE_SIZE * NUM_TRAIN_ELEMENTS);
-    this.testLabels  = this.labels.slice(NUM_CLASSES * NUM_TRAIN_ELEMENTS);
+    this.testImages  = this.images.slice(IMAGE_SIZE * NUM_TRAIN_ELEMENTS_FULL);
+    this.testLabels  = this.labels.slice(NUM_CLASSES * NUM_TRAIN_ELEMENTS_FULL);
   }
 
   // Get all training data as a data tensor and a labels tensor. It returns a datatensor of shape [numTrainExamples, 32, 32, 3] and a labels tensor of shape [numTrainExamples, 10]
