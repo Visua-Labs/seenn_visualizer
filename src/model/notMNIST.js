@@ -72,14 +72,21 @@ export class NotMNISTData {
     this.valImages = new Float32Array(numValElements * IMAGE_SIZE);
     this.valLabels = new Uint8Array(numValElements * NUM_CLASSES);
 
+    // Populate the train and val sets with data corresponding to the shuffled indices
+    // The first numTrainElements shuffled indices correspond to the train set, and the rest correspond to the val set
     for (let i = 0; i < NUM_TRAIN_ELEMENTS_FULL; i++) {
       const sourceIdx = indices[i];
       const isVal = i >= numTrainElements;
+
+      // The new index of the given datapoint in the target data array (train or val)
+      // Since the val set is filled after train set, we need to subtract numTrainElements from the index to get the correct index in the val arrays
       const targetIdx = isVal ? i - numTrainElements : i;
       
+      // Get the target image and label arrays (train or val) based on the isVal boolean
       const targetImg = isVal ? this.valImages : this.trainImages;
       const targetLab = isVal ? this.valLabels : this.trainLabels;
 
+      // Fill the target image and label arrays with data from the source dataset arrays based on the shuffled index
       targetImg.set(
         this.datasetImages.subarray(sourceIdx * IMAGE_SIZE, (sourceIdx + 1) * IMAGE_SIZE),
         targetIdx * IMAGE_SIZE
