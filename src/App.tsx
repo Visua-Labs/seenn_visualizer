@@ -426,18 +426,20 @@ export default function App() {
 
                 <AppElements.DatasetTile
                   training={trainingStopped}
-                  label="Fashion-MNIST"
-                  imageSrc="/fashion_mnist.png"
-                  selected={dataset === "fashion-mnist"}
-                  onClick={() => setDataset("fashion-mnist")}
-                />
-                <AppElements.DatasetTile
-                  training={trainingStopped}
                   label="notMNIST"
                   imageSrc="/notMNIST.png"
                   selected={dataset === "notMNIST"}
                   onClick={() => setDataset("notMNIST")}
                 />
+
+                <AppElements.DatasetTile
+                  training={trainingStopped}
+                  label="Fashion-MNIST"
+                  imageSrc="/fashion_mnist.png"
+                  selected={dataset === "fashion-mnist"}
+                  onClick={() => setDataset("fashion-mnist")}
+                />
+
                 <AppElements.DatasetTile
                   training={trainingStopped}
                   label="CIFAR-10"

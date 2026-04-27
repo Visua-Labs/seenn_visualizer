@@ -40,6 +40,9 @@ export function createConvModel(
     filters: conv1Filters,
     activation: 'relu',
     strides: stride,
+    kernelInitializer: 'randomUniform',
+    biasInitializer: 'zeros',
+    // kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }),
   }));
   // model.add(tf.layers.maxPooling2d({
   //   name: "maxpool1",
@@ -54,7 +57,9 @@ export function createConvModel(
     kernelSize: kernelSize,
     filters: conv2Filters,
     activation: 'relu',
-    strides: stride
+    strides: stride,
+    kernelInitializer: 'heUniform',
+    biasInitializer: 'zeros',
   }));
   // model.add(tf.layers.maxPooling2d({
   //   name: "maxpool2",
@@ -69,18 +74,24 @@ export function createConvModel(
     kernelSize: kernelSize,
     filters: conv3Filters,
     activation: 'relu',
-    strides: stride
+    strides: stride,
+    kernelInitializer: 'heUniform',
+    biasInitializer: 'zeros',
   }));
   model.add(tf.layers.flatten({}));
   model.add(tf.layers.dense({
     name: "dense1",
     units: 64,
-    activation: 'relu'
+    activation: 'relu',
+    kernelInitializer: 'heUniform',
+    biasInitializer: 'zeros'
   }));
   model.add(tf.layers.dense({
     name: "dense2",
     units: 10,
-    activation: 'softmax'
+    activation: 'softmax',
+    kernelInitializer: 'heUniform',
+    biasInitializer: 'zeros'
   }));
   return model;
 }
@@ -137,16 +148,6 @@ function maximalActivationKernel(
       // Pass ReLU on the previous filters to simulate the activation
       let activatedPrev = tf.relu(previousFilters);
 
-      // previousFilters is [k, k, prevInChannels, prevOutChannels]. To combine them visually, we collapse the original input channels, making it [k, k, prevOutChannels] so we can pass our current kernel
-      // if (activatedPrev.shape.length === 4) {
-      //     if (previousLayerAggregation == "mean") {
-      //       activatedPrev = activatedPrev.mean(2);
-      //     }
-      //     else if (previousLayerAggregation == "max") {
-      //       activatedPrev = activatedPrev.max(2);
-      //     }
-      // }
-      
       // Reshape activatedPrev to [1, k, k, prevOutChannels] so it can broadcast correctly when we slide the current kernel
       activatedPrev = activatedPrev.expandDims(0);
 
@@ -427,8 +428,12 @@ async function train(
   onEpochUpdate,
 ) {
   // Configuring model's optimization strategy and which values to track
-  const learningRate = 0.001;
-  const optimizer = tf.train.adam(learningRate);
+  const learningRate = 0.005;
+  const beta1 = 0.9;
+  const beta2 = 0.999;
+  const epsilon = null;
+  const decay = 0.0001;
+  const optimizer = tf.train.adamax(learningRate, beta1, beta2, epsilon, decay);
   model.compile({
     optimizer,
     loss: 'categoricalCrossentropy',
@@ -436,7 +441,7 @@ async function train(
   });
 
   // Getting train and test data
-  const trainData = data.getTrainData();
+  // const trainData = data.getTrainData();
   const testData = data.getTestData();
 
   // Computing general activations for interpretability pipeline one time before training effectively starts
@@ -451,6 +456,7 @@ async function train(
   // Getting the training dataset with random augmentations applied to each image. It returns a tf.data.Dataset object that loads batches of augmented images and their corresponding labels.
   const trainDs = data.getTrainDataset(batchSize);
   const testDs = data.getTestDataset(batchSize);
+
   // During the long-running fit call, we include callbacks so that we can track loss and accuracy values and plot them interactively
   let trainBatchCount = 0;
   await model.fitDataset(trainDs, {
@@ -519,7 +525,7 @@ async function train(
         testPrediction.dispose()
         // testResult.forEach(t => t.dispose());
         await tf.nextFrame();
-      }
+      },
     }
   });
 

@@ -110,15 +110,18 @@ export class FashionMnistData {
 
       // Translation parameters
       const cx = IMAGE_W/2, cy = IMAGE_H/2;
-      const dx = Math.floor(Math.random() * IMAGE_W / 2) - IMAGE_W/2;
-      const dy = Math.floor(Math.random() * IMAGE_H / 2) - IMAGE_H/2;
+      const dx = Math.floor(Math.random() * IMAGE_W / 2) - IMAGE_W/4;
+      const dy = Math.floor(Math.random() * IMAGE_H / 2) - IMAGE_H/4;
 
       // Scaling parameters
-      const s = 1; 
+      // Scaling parameters
+      const minScale = 1.0;
+      const maxScale = 1.5;
+      const s = Math.random() * (maxScale - minScale) + minScale;
       
       // Combined inverse affine matrix: rotation + translation + scalingin one pass
       const transformMatrix = [
-        s * cos,  s * sin, (cx - s * (cx * cos - cy * sin)) - dx,
+        s * cos,  s * sin, (cx - s * (cx * cos + cy * sin)) - dx,
         s * (-sin),  s * cos, (cy + s * (cx * sin - cy * cos)) - dy,
         0, 0
       ];
