@@ -294,7 +294,8 @@ export function CifarPanel({
   setActivationsUser,
   cifarClass,
   setCifarClass,
-  trainingActive
+  trainingActive,
+  restartCounter,
 }: {
   onExport: (canvas: HTMLCanvasElement) => void;
   setUserPoint: (p: LatentPoint | null) => void;
@@ -302,6 +303,7 @@ export function CifarPanel({
   cifarClass: CifarKey;
   setCifarClass: (c: CifarKey) => void;
   trainingActive: boolean;
+  restartCounter: number;
 }) {
   // State to store the index of the currently selected image
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -311,7 +313,7 @@ export function CifarPanel({
     setUserPoint(null);
     setActivationsUser([]);
     setSelectedIndex(null);
-  }, [trainingActive, cifarClass]);
+  }, [trainingActive, cifarClass, restartCounter]);
 
   // Function to transform the selected image to a canvas as expected by handleCanvasUpdate
   const transformToCanvas = (img: HTMLImageElement) => {
@@ -444,12 +446,14 @@ export function DrawCanvas({
   onExport,
   setUserPoint,
   setActivationsUser,
+  restartCounter,
   size = 240,
   brushSize = 18,
 }: {
   onExport: (canvas: HTMLCanvasElement) => void;
   setUserPoint: (p: LatentPoint | null) => void;
   setActivationsUser: (tensors: tf.Tensor[]) => void;
+  restartCounter: number;
   size?: number;
   brushSize?: number;
 }) {
@@ -480,7 +484,7 @@ export function DrawCanvas({
 
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-  }, []);
+  }, [restartCounter]);
 
   /*
   Converts pointer event (mouse) coordinates to canvas coordinates. 

@@ -69,6 +69,9 @@ export default function App() {
 
   const [maxActivations, setMaxActivations] = useState<tf.Tensor[]>([]);
   const [activationsUser, setActivationsUser] = useState<tf.Tensor[]>([]);
+
+  // Counter to trigger canvas reset when the restart button is clicked
+  const [restartCounter, setRestartCounter] = useState(0);
   
   // Function that updates the model whenever the value of any of the sliders change 
   useEffect(() => {
@@ -217,6 +220,7 @@ export default function App() {
   Dictates what happens when training is stopped. Sets the training stopped state to true, training active state to false and signals the training process to stop through the nn module. It also resets all the training and validation data to empty arrays to clear the graphs
   */
   async function stopTraining(){
+    setRestartCounter(prev => prev + 1);
     setTrainingStopped(true);
     setTrainingStarted(false);
     setStopped(true);
@@ -453,8 +457,8 @@ export default function App() {
             {/* If the dataset is CIFAR-10 use buttons, otherwise use the canvas */}
             <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} training={!trainingActive} latentLock={false} epoch={0} height={300}>
               {dataset === "cifar-10" ? 
-                (<AppElements.CifarPanel onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} cifarClass={cifarClass} setCifarClass={setCifarClass} trainingActive={trainingActive} />) :
-                (!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />)}
+                (<AppElements.CifarPanel onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} cifarClass={cifarClass} setCifarClass={setCifarClass} trainingActive={trainingActive} restartCounter={restartCounter}/>) :
+                ((!trainingActive) ? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} restartCounter={restartCounter} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />)}
               </AppElements.SquarePanel>
           </div>
 
