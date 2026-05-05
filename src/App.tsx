@@ -31,9 +31,8 @@ export default function App() {
   // Defining the hyperparameter sliders
   const [sliders, setSliders] = useState<AppElements.SliderSpec[]>(
     [
-      { key: "stride", label: "Stride", min: 1, max: 5, step: 1, value: 1 },
-      { key: "padding", label: "Padding", min: 0, max: 4, step: 1, value: 0 },
-      { key: "kernel", label: "Kernel Size", min: 3, max: 9, step: 1, value: 5 },
+      { key: "padding", label: "Padding", min: 0, max: 1, step: 1, value: 0 },
+      { key: "kernel", label: "Kernel Size", min: 3, max: 7, step: 1, value: 5 },
       { key: "filters1", label: "Filters in Conv. 1", min: 4, max: 12, step: 4, value: 4 },
       { key: "filters2", label: "Filters in Conv. 2", min: 8, max: 24, step: 8, value: 8 },
       { key: "filters3", label: "Filters in Conv. 3", min: 8, max: 24, step: 8, value: 16 },
@@ -44,7 +43,7 @@ export default function App() {
   const getSlider = (key: string, fallback: number) =>
       sliders.find(s => s.key === key)?.value ?? fallback;
 
-  const stride = getSlider("stride", 1);
+  const stride = 1;
   const padding = getSlider("padding", 0);
   const kernelSize = getSlider("kernel", 5);
   const conv1Filters = getSlider("filters1", 4);
@@ -82,7 +81,7 @@ export default function App() {
         conv3Filters, 
         dataset
     ));
-  }, [rgb, stride, padding, kernelSize, conv1Filters, conv2Filters]); 
+  }, [rgb, padding, kernelSize, conv1Filters, conv2Filters]); 
 
   // Handling forward passes on canvas updates
   const handleCanvasUpdate = async (canvas: HTMLCanvasElement) => {
@@ -171,7 +170,6 @@ export default function App() {
         });
       },
       rgb,
-      stride,
       padding,
       kernelSize,
       conv1Filters,
@@ -454,7 +452,7 @@ export default function App() {
             <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input and see where it lands on the embedding space"/>} training={!trainingActive} latentLock={false} epoch={0} height={300}>
               {dataset === "cifar-10" ? 
                 (<AppElements.CifarPanel onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} cifarClass={cifarClass} setCifarClass={setCifarClass} trainingActive={trainingActive} />) :
-                (!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={18} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />)}
+                (!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={9} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />)}
               </AppElements.SquarePanel>
           </div>
 

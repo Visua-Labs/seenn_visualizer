@@ -1122,11 +1122,10 @@ export function ActivationGrid({
         style={{
           display: "grid",
           gridTemplateColumns: `repeat(${columns}, 1fr)`,
-          gap: 10,
-          alignContent: "center",
-          justifyContent: "center",
-          padding: 5,
-          minWidth: `${800/columns}px`
+          rowGap: 11,
+          // padding: 5,
+          minWidth: `${800/columns}px`,
+          placeItems: "center"
         }}
       >
         {/* Inline function to create grid of elements. Eevery element has a special square for it with a label indicating the filter number. */}
@@ -1136,7 +1135,7 @@ export function ActivationGrid({
             <div
               key={i}
               style={{
-                width: "100%",
+                width: "85%",
                 aspectRatio: "1 / 1",
                 borderRadius: 8,
                 border: "1px solid rgba(255,255,255,0.10)",

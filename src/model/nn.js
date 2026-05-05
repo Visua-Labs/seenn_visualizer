@@ -58,7 +58,8 @@ export function createConvModel(
     filters: conv2Filters,
     activation: 'relu',
     strides: stride,
-    kernelInitializer: 'heUniform',
+    // kernelInitializer: 'heUniform',
+    kernelInitializer: 'randomUniform',
     biasInitializer: 'zeros',
   }));
   // model.add(tf.layers.maxPooling2d({
@@ -75,7 +76,8 @@ export function createConvModel(
     filters: conv3Filters,
     activation: 'relu',
     strides: stride,
-    kernelInitializer: 'heUniform',
+    // kernelInitializer: 'heUniform',
+    kernelInitializer: 'randomUniform',
     biasInitializer: 'zeros',
   }));
   model.add(tf.layers.flatten({}));
@@ -126,6 +128,41 @@ const IMAGE_SIZES = {
 }
 
 /*
+(Yet another) function to compute the patterns captured by each kernel in each convolutional layer.
+
+inputs: 
+- kernel: all the kernels of the layer we are computing captured patterns for.
+- layerAggregation: when the kernels for the first layer have prevInChannels > 1, we need to aggregate them. This variable to select how we are going to compute this aggregation.
+
+outputs:
+- output: a tensor of size [k, k, currOutChannels] containing the result of the aggregated different filters of the current layer. The idea is to understand the mean information of each kernel of the current layer.
+*/
+function kernelInterpretation(
+  kernel,
+  layerAggregation = "mean"
+) {
+  return tf.tidy(() => {
+    let output = kernel;
+
+    // Use the maximum value along prevInChannels for the first layer when there are multiple input channels (max of R,G,B channels for CIFAR)
+    if (layerAggregation == "mean") {
+      output = output.mean(2);
+    }
+    else if (layerAggregation == "max") {
+      output = output.max(2);
+    }
+    
+    // Normalize the final combined patches to [0, 1] range for visualization
+    const minVal = output.min();
+    const maxVal = output.max();
+    const range = tf.maximum(tf.abs(minVal), tf.abs(maxVal));
+
+    return output.add(range).div(range.add(range));
+    
+  });
+}
+
+/*
 A function to compute the patterns captured by each kernel in each convolutional layer.
 
 inputs: 
@@ -139,7 +176,7 @@ outputs:
 function maximalActivationKernel(
   kernel,
   previousFilters = null,
-  firstLayerAggregation = "max"
+  firstLayerAggregation = "mean"
 ) {
   return tf.tidy(() => {
     let output = kernel;
@@ -169,8 +206,9 @@ function maximalActivationKernel(
     // Normalize the final combined patches to [0, 1] range for visualization
     const minVal = output.min();
     const maxVal = output.max();
+    const range = tf.maximum(tf.abs(minVal), tf.abs(maxVal));
 
-    return output.sub(minVal).div(maxVal.sub(minVal));
+    return output.add(range).div(range.add(range));
     
   });
 }
@@ -271,23 +309,34 @@ export function activationOptimization(
   //   "mean"
   // );
 
-  const conv1ActivationKernels = maximalActivationKernel(
+  // const conv1ActivationKernels = maximalActivationKernel(
+  //   conv1Weights,
+  // );
+  
+  // const conv2ActivationKernels = maximalActivationKernel(
+  //   conv2Weights,
+  //   conv1ActivationKernels
+  // );
+
+  // const conv3ActivationKernels = maximalActivationKernel(
+  //   conv3Weights,
+  //   conv2ActivationKernels
+  // );
+
+  const conv1KernelInterpretations = kernelInterpretation(
     conv1Weights,
   );
-  
-  const conv2ActivationKernels = maximalActivationKernel(
+  const conv2KernelInterpretations = kernelInterpretation(
     conv2Weights,
-    conv1ActivationKernels
   );
-
-  const conv3ActivationKernels = maximalActivationKernel(
+  const conv3KernelInterpretations = kernelInterpretation(
     conv3Weights,
-    conv2ActivationKernels
   );
 
   // return [conv1ActivationImage.expandDims(0), conv2ActivationImage.expandDims(0)];
-
-  return [conv1ActivationKernels.expandDims(0), conv2ActivationKernels.expandDims(0), conv3ActivationKernels.expandDims(0)];
+  // return [conv1ActivationKernels.expandDims(0), conv2ActivationKernels.expandDims(0), conv3ActivationKernels.expandDims(0)];
+  return [conv1KernelInterpretations.expandDims(0), conv2KernelInterpretations.expandDims(0), conv3KernelInterpretations.expandDims(0)];
+  
 }
 
 /* 
@@ -538,7 +587,6 @@ input:
 - onBatchUpdate: callback function to update logs/plots for training loss and accuracy every certain amount of batches
 - onEpochUpdate: callback function to update logs/plots for validation loss and accuracy every epoch 
 - rgb: a boolean that indicates if the input images are going to be RGB or grayscale
-- stride: stride for the convolutional pass over the image
 - padding: how much same-zero-padding to apply to image before convolution pass
 - kernelSize: the size of kernels used throughout the convolutional layers
 - conv1Filters: the number of filters forthe first convolutional layer
@@ -552,7 +600,6 @@ export async function startTraining(
   onBatchUpdate, 
   onEpochUpdate,
   rgb,
-  stride,
   padding,
   kernelSize,
   conv1Filters,
@@ -583,6 +630,7 @@ export async function startTraining(
   await data.load();
 
   // Creating model
+  const stride = 1;
   const model = createConvModel(
     rgb,
     stride,
