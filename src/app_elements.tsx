@@ -294,7 +294,9 @@ export function CifarPanel({
   setActivationsUser,
   cifarClass,
   setCifarClass,
-  trainingActive
+  trainingActive,
+  datasetChanged,
+  setDatasetChanged
 }: {
   onExport: (canvas: HTMLCanvasElement) => void;
   setUserPoint: (p: LatentPoint | null) => void;
@@ -302,16 +304,19 @@ export function CifarPanel({
   cifarClass: CifarKey;
   setCifarClass: (c: CifarKey) => void;
   trainingActive: boolean;
+  datasetChanged: boolean;
+  setDatasetChanged: (d: boolean) => void;
 }) {
   // State to store the index of the currently selected image
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-
+  
   // Set the canvas user point, activations and image index to null when the selected CIFAR class changes or when training is active
   useEffect(() => {
     setUserPoint(null);
     setActivationsUser([]);
     setSelectedIndex(null);
-  }, [trainingActive, cifarClass]);
+    setDatasetChanged(false);
+  }, [trainingActive, cifarClass, datasetChanged]);
 
   // Function to transform the selected image to a canvas as expected by handleCanvasUpdate
   const transformToCanvas = (img: HTMLImageElement) => {
@@ -1309,7 +1314,7 @@ export function InfoButton({
   const [placeLeft, setPlaceLeft] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   
-  // When hovered is changes, it decides if tooltip is going to be positioned to the right or to the left based on available space
+  // When hovered is changed, it decides if tooltip is going to be positioned to the right or to the left based on available space
   useEffect(() => {
     if (!hovered || !wrapperRef.current) return;
 
@@ -1368,8 +1373,9 @@ export function InfoButton({
           boxShadow: "0 6px 20px rgba(0,0,0,0.4)",
           opacity: hovered ? 1 : 0,
           transition: "opacity 0.15s ease",
-          zIndex: 1,
+          zIndex: hovered? 1 : -1,
           userSelect: hovered ? "text" : "none",
+          textAlign: "justify"
         }}
       >
         {text}
