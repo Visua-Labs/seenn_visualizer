@@ -518,6 +518,7 @@ export default function App() {
             {/* Activations panel from the user input */}
             <div
               style={{
+                width: "97%",
                 background: "rgba(255,255,255,0.035)",
                 border: "1px solid rgba(255,255,255,0.06)",
                 borderRadius: 16,

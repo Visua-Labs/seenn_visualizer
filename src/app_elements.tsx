@@ -909,7 +909,6 @@ export function DatasetTile({
       style={{
         position: "relative",
         width: "100%",
-        aspectRatio: "1 / 1",
         borderRadius: 14,
         overflow: "hidden",
         cursor: "pointer",
