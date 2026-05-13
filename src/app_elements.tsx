@@ -1003,13 +1003,13 @@ function generateContinuousPalette({
   return palette;
 }
 
-const VIRIDIS_ANCHORS = [
-  [68, 1, 84],     
-  [59, 82, 139],   
-  [33, 145, 140],  
-  [94, 201, 98],   
-  [253, 231, 37]   
-];
+// const VIRIDIS_ANCHORS = [
+//   [68, 1, 84],     
+//   [59, 82, 139],   
+//   [33, 145, 140],  
+//   [94, 201, 98],   
+//   [253, 231, 37]   
+// ];
 const MAGMA_ANCHORS = [
   [0, 0, 4],       
   [81, 18, 124],   
