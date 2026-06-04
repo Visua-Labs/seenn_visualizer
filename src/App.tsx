@@ -275,7 +275,7 @@ export default function App() {
               letterSpacing: 1.0
             }}
           >
-            CNN Visualizer
+            SeeNN  Visualizer
           </div>
           <div
             style={{
@@ -285,7 +285,7 @@ export default function App() {
               textAlign: "justify",
             }}
           > 
-            <p>Welcome to <b>CNN Visualizer</b> by <a href="#">Visua Labs</a>! Inspired by the <a href="https://playground.tensorflow.org/#activation=tanh&batchSize=10&dataset=circle&regDataset=reg-plane&learningRate=0.03&regularizationRate=0&noise=0&networkShape=4,2&seed=0.57289&showTestData=false&discretize=false&percTrainData=50&x=true&y=true&xTimesY=false&xSquared=false&ySquared=false&cosX=false&sinX=false&cosY=false&sinY=false&collectStats=false&problem=classification&initZero=false&hideText=false">TensorFlow Playground</a> and Adam Harley's <a href="https://adamharley.com/nn_vis/cnn/3d.html">3D CNN</a>, this tool lets you see what convolutional neural networks are learning. We've added a way to watch every single filter evolve in real-time as the network trains. Tweak your parameters, pick a dataset, and hit ► to start! Keep in mind that these settings lock once training begins until you hit ⟳. As for custom inputs, you can hit <b>||</b> mid-training and draw your own (or pick an image in the case of CIFAR-10) to see its activations and latent space mapping. The playground is yours: experiment, compare setups, and have as much fun as we had developing it &#128513;</p>
+            <p>Welcome to <b>SeeNN Visualizer</b> by <a href="#">Visua Labs</a>! Inspired by the <a href="https://playground.tensorflow.org/#activation=tanh&batchSize=10&dataset=circle&regDataset=reg-plane&learningRate=0.03&regularizationRate=0&noise=0&networkShape=4,2&seed=0.57289&showTestData=false&discretize=false&percTrainData=50&x=true&y=true&xTimesY=false&xSquared=false&ySquared=false&cosX=false&sinX=false&cosY=false&sinY=false&collectStats=false&problem=classification&initZero=false&hideText=false">TensorFlow Playground</a> and Adam Harley's <a href="https://adamharley.com/nn_vis/cnn/3d.html">3D CNN</a>, this tool lets you see what convolutional neural networks are learning. We've added a way to watch every single filter evolve in real-time as the network trains. Tweak your parameters, pick a dataset, and hit ► to start! Keep in mind that these settings lock once training begins until you hit ⟳. As for custom inputs, you can hit <b>||</b> mid-training and draw your own (or pick an image in the case of CIFAR-10) to see its activations and latent space mapping. The playground is yours: experiment, compare setups, and have as much fun as we had developing it &#128513;</p>
           </div>        
         </div>
 
