@@ -1128,7 +1128,6 @@ export function ActivationGrid({
           gridTemplateColumns: `repeat(${columns}, 1fr)`,
           rowGap: 11,
           // padding: 5,
-          minWidth: `${800/columns}px`,
           placeItems: "center"
         }}
       >
