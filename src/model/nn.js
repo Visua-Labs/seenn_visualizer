@@ -79,6 +79,7 @@ export function createConvModel(
     // kernelInitializer: 'heUniform',
     kernelInitializer: 'randomUniform',
     biasInitializer: 'zeros',
+    // kernelRegularizer: tf.regularizers.l2({ l2: 0.001 })
   }));
   model.add(tf.layers.flatten({}));
   model.add(tf.layers.dense({
