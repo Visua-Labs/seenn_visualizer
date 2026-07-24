@@ -107,6 +107,7 @@ let trainingStopped = false;
 // Tracking current state of model
 let currentModel = null;
 let currentMap = null;
+let pinnedModel = null;
 
 const labelColors = {
   0: 0xff6666, // #ff6666
@@ -324,20 +325,23 @@ export function activationOptimization(
   //   conv2ActivationKernels
   // );
 
-  const conv1KernelInterpretations = kernelInterpretation(
-    conv1Weights,
-  );
-  const conv2KernelInterpretations = kernelInterpretation(
-    conv2Weights,
-  );
-  const conv3KernelInterpretations = kernelInterpretation(
-    conv3Weights,
-  );
+  // tf.tidy protects every tensor in the returned array from disposal while cleaning up
+  // everything else created in here - notably the pre-expandDims kernelInterpretation results,
+  // which expandDims() doesn't consume (it returns a new tensor and leaves the original
+  // allocated), so without this wrapper they leaked on every call
+  return tf.tidy(() => {
+    const conv1KernelInterpretations = kernelInterpretation(
+      conv1Weights,
+    );
+    const conv2KernelInterpretations = kernelInterpretation(
+      conv2Weights,
+    );
+    const conv3KernelInterpretations = kernelInterpretation(
+      conv3Weights,
+    );
 
-  // return [conv1ActivationImage.expandDims(0), conv2ActivationImage.expandDims(0)];
-  // return [conv1ActivationKernels.expandDims(0), conv2ActivationKernels.expandDims(0), conv3ActivationKernels.expandDims(0)];
-  return [conv1KernelInterpretations.expandDims(0), conv2KernelInterpretations.expandDims(0), conv3KernelInterpretations.expandDims(0)];
-  
+    return [conv1KernelInterpretations.expandDims(0), conv2KernelInterpretations.expandDims(0), conv3KernelInterpretations.expandDims(0)];
+  });
 }
 
 /* 
@@ -393,7 +397,7 @@ export async function projectTo2D(
     embedding = umap.fit(featureArray);
     currentMap = umap;
   }
-  
+
   // UMAP projection for user input 
   else {
     embedding = currentMap.transform(featureArray)
@@ -433,11 +437,38 @@ export function setStopped(value) {
 }
 
 /*
-Updates the pause state for the app
+Reports whether the current/last training run was explicitly stopped (as opposed to finishing
+all epochs on its own).
+*/
+export function isTrainingStopped() {
+  return trainingStopped;
+}
+
+/*
+Updates the pause state for the app. When pausing, pins the current model snapshot so the
+training loop won't dispose it while the UI is still displaying it. Disposal of any
+previously-pinned-and-superseded snapshot is the caller's job via releaseModel, to avoid disposing
+an object the UI might still hold a raw reference to.
 */
 export function setPaused(value) {
   isPaused = value;
+  if (value) {
+    pinnedModel = currentModel;
+  }
   return currentModel;
+}
+
+/*
+Disposes a model the UI is done displaying (a paused snapshot or the final trained model handed
+back by startTraining), and clears our own bookkeeping if it was still pointing at that same
+object - so a later internal cleanup never touches an already-disposed model. Safe to call with
+any model, including ones this module never tracked.
+*/
+export function releaseModel(m) {
+  if (!m) return;
+  if (m === pinnedModel) pinnedModel = null;
+  if (m === currentModel) currentModel = null;
+  m.dispose();
 }
 
 /* 
@@ -490,8 +521,8 @@ async function train(
     metrics: ['accuracy'],
   });
   // Computing general activations for interpretability pipeline one time before training effectively starts
-  let maxActivations = activationOptimization(model);
-  onBatchUpdate(0, Infinity, Infinity, maxActivations);
+  const initialMaxActivations = activationOptimization(model);
+  onBatchUpdate(0, Infinity, Infinity, initialMaxActivations);
 
   // Data parameters for training
   const batchSize = 128;
@@ -506,76 +537,99 @@ async function train(
 
   // During the long-running fit call, we include callbacks so that we can track loss and accuracy values and plot them interactively
   let trainBatchCount = 0;
-  await model.fitDataset(trainDs, {
-    validationData: valDs,
-    epochs: trainEpochs,
-    callbacks: {
-      // Computations at the end of a batch
-      onBatchEnd: async (batch, logs) => {
-        // Stopping model training if it has been stopped in the interface
-        if (trainingStopped === true) {
-          model.stopTraining = true;
-          return;
-        }
+  try {
+    await model.fitDataset(trainDs, {
+      validationData: valDs,
+      epochs: trainEpochs,
+      callbacks: {
+        // Computations at the end of a batch
+        onBatchEnd: async (batch, logs) => {
+          // Stopping model training if it has been stopped in the interface
+          if (trainingStopped === true) {
+            model.stopTraining = true;
+            return;
+          }
 
-        // Pausing training if it has been paused in the interface
-        if (isPaused) {
-          await waitForResume();
-        }
+          // Pausing training if it has been paused in the interface
+          if (isPaused) {
+            await waitForResume();
+          }
 
-        // Computing general activations for interpretability pipeline during training
-        maxActivations = activationOptimization(model);
+          // Accumulating batches through epochs and updating interface logs/plots if a certain amount of batches has been processed
+          trainBatchCount++;
+          if (onBatchUpdate && batch % 15 === 0) {
+            // Cloning the model first, then swapping the reference, then disposing the old one -
+            // this order guarantees currentModel never points at an already-disposed model
+            // (projectTo2D reads it live for the canvas-drawing preview)
+            const newSnapshot = await cloneModel(model);
+            const oldModel = currentModel;
+            currentModel = newSnapshot;
+            if (oldModel && oldModel !== pinnedModel) {
+              oldModel.dispose();
+            }
 
-        // Accumulating batches through epochs and updating interface logs/plots if a certain amount of batches has been processed
-        trainBatchCount++;
-        if (onBatchUpdate && batch % 15 === 0) {
-          currentModel = await cloneModel(model);
-          onBatchUpdate(trainBatchCount, logs.loss, logs.acc, maxActivations);
-        }
-        await tf.nextFrame();
-      },
+            // Computing general activations for interpretability pipeline during training
+            const maxActivations = activationOptimization(model);
+            onBatchUpdate(trainBatchCount, logs.loss, logs.acc, maxActivations);
+          }
+          await tf.nextFrame();
+        },
 
-      // Computations at the end of an epoch
-      onEpochEnd: async (epoch, logs) => { 
-        // Test set evaluation and projection
-        // const testResult = model.evaluate(testData.xs, testData.labels);
-        // const testAccPercent = testResult[1].dataSync()[0] * 100;
-        // const testLoss = testResult[0].dataSync()[0];
-        // const testAccPercent = testResult[1].dataSync()[0] * 100;
-        
-        const testPrediction = tf.tidy(() => {
-          return model.predict(testData.xs)
-        });
-        // const testResults = await testPrediction.array();
+        // Computations at the end of an epoch
+        onEpochEnd: async (epoch, logs) => {
+          // Test set evaluation and projection
+          // const testResult = model.evaluate(testData.xs, testData.labels);
+          // const testAccPercent = testResult[1].dataSync()[0] * 100;
+          // const testLoss = testResult[0].dataSync()[0];
+          // const testAccPercent = testResult[1].dataSync()[0] * 100;
 
-        const embedding2D = await projectTo2D(testData.xs);
+          const testPrediction = tf.tidy(() => {
+            return model.predict(testData.xs)
+          });
+          // const testResults = await testPrediction.array();
 
-        // Updating interface logs/plots at the end of an epoch
-        if (onEpochUpdate && !trainingStopped) {
-          const labelTensor = testData.labels.argMax(1);
-          const labels = labelTensor.dataSync();
-          labelTensor.dispose();
+          const embedding2D = await projectTo2D(testData.xs);
 
-          const points = embedding2D.map((e, i) => ({
-            id: i,
-            x: e[0],
-            y: e[1],
-            label: labels[i],
-            imageSrc: testData.xs.gather(i),
-            imageSrcUrl: "",
-            color: labelColors[labels[i]],
-            radius: 6
-          }));
-          
-          onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc, points);
-        }
-        testPrediction.dispose()
-        // testResult.forEach(t => t.dispose());
-        await tf.nextFrame();
-      },
-    }
-  });
+          // Updating interface logs/plots at the end of an epoch
+          if (onEpochUpdate && !trainingStopped) {
+            const labelTensor = testData.labels.argMax(1);
+            const labels = labelTensor.dataSync();
+            labelTensor.dispose();
 
+            const points = embedding2D.map((e, i) => ({
+              id: i,
+              x: e[0],
+              y: e[1],
+              label: labels[i],
+              imageSrc: testData.xs.gather(i),
+              imageSrcUrl: "",
+              color: labelColors[labels[i]],
+              radius: 6
+            }));
+
+            onEpochUpdate(trainBatchCount, logs.val_loss, logs.val_acc, points);
+          }
+          testPrediction.dispose()
+          // testResult.forEach(t => t.dispose());
+
+          await tf.nextFrame();
+        },
+      }
+    });
+  } finally {
+    // Always release the full dataset tensors, whether the run finished all epochs or was stopped early
+    data.dispose();
+  }
+
+  // Hand the final snapshot back to the caller instead of disposing it. On a natural finish it's
+  // the actual trained model the UI should let the user interact with, so we pin it - the caller
+  // is expected to releaseModel() it once it stops displaying it. On an explicit stop the caller
+  // already reset its own view, so we leave it unpinned: startTraining's next-run cleanup will
+  // dispose this exact orphan itself, which is the "cleanup happens on the next run" behavior we want.
+  if (!trainingStopped) {
+    pinnedModel = currentModel;
+  }
+  return currentModel;
 }
 
 /*
@@ -613,6 +667,13 @@ export async function startTraining(
   isPaused = false;
   resumeTraining = null;
 
+  // Disposing any model snapshot left over from a previous run. If it's still pinned, the UI
+  // hasn't released it yet (releaseModel will dispose it itself when that happens), so we leave it be
+  if (currentModel && currentModel !== pinnedModel) {
+    currentModel.dispose();
+  }
+  currentModel = null;
+
   // Getting tensorflow WebGL backend
   await tf.ready();
   tf.getBackend("webgl")
@@ -644,7 +705,7 @@ export async function startTraining(
   );
   
   // Starting training
-  await train(
+  return await train(
     data,
     model,
     onBatchUpdate,

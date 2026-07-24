@@ -99,6 +99,11 @@ export class NotMNISTData {
     // Slice into test set
     this.testImages = this.datasetImages.slice(IMAGE_SIZE * NUM_TRAIN_ELEMENTS_FULL);
     this.testLabels = this.datasetLabels.slice(NUM_CLASSES * NUM_TRAIN_ELEMENTS_FULL);
+
+    // The full raw dataset has now been split into train/val/test - release it rather than
+    // holding both the full copy and the split copies (each of these is tens to hundreds of MB)
+    this.datasetImages = null;
+    this.datasetLabels = null;
   }
 
   // Get all training data as a data tensor and a labels tensor. It returns a datatensor of shape [numTrainExamples, 32, 32, 3] and a labels tensor of shape [numTrainExamples, 10]
@@ -111,19 +116,28 @@ export class NotMNISTData {
       this.trainLabels,
       [this.trainLabels.length / NUM_CLASSES, NUM_CLASSES]
     );
+    this._trainXs = xs;
+    this._trainLabels = labels;
+    // The raw arrays are now copied into the tensors above - release the redundant JS-heap copy
+    this.trainImages = null;
+    this.trainLabels = null;
     return { xs, labels };
   }
 
   // Get all validation data as a data tensor and a labels tensor. It returns a datatensor of shape [numValElements, 28, 28, 1] and a labels tensor of shape [numValElements, 10]
   getValData() {
     const xs = tf.tensor4d(
-      this.valImages, 
+      this.valImages,
       [this.valImages.length / IMAGE_SIZE, IMAGE_H, IMAGE_W, 1]
     );
     const labels = tf.tensor2d(
-      this.valLabels, 
+      this.valLabels,
       [this.valLabels.length / NUM_CLASSES, NUM_CLASSES]
     );
+    this._valXs = xs;
+    this._valLabels = labels;
+    this.valImages = null;
+    this.valLabels = null;
     return {xs, labels};
   }
 
@@ -137,7 +151,18 @@ export class NotMNISTData {
       this.testLabels,
       [this.testLabels.length / NUM_CLASSES, NUM_CLASSES]
     );
+    this._testXs = xs;
+    this._testLabels = labels;
+    this.testImages = null;
+    this.testLabels = null;
     return { xs, labels };
+  }
+
+  // Disposes all full-dataset tensors created by getTrainData/getValData/getTestData
+  dispose() {
+    [this._trainXs, this._trainLabels, this._valXs, this._valLabels, this._testXs, this._testLabels]
+      .forEach(t => t?.dispose());
+    this._trainXs = this._trainLabels = this._valXs = this._valLabels = this._testXs = this._testLabels = null;
   }
 
   // A function that applies random rotation and translation to an image. 

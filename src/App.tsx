@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer} from 'recharts';
 
 // @ts-ignore
-import { startTraining, resume, setPaused, setStopped, createConvModel, projectTo2D } from "./model/nn.js";
+import { startTraining, resume, setPaused, setStopped, isTrainingStopped, releaseModel, createConvModel, projectTo2D } from "./model/nn.js";
 
 import * as AppElements from "./app_elements.tsx";
 import * as tf from '@tensorflow/tfjs';
@@ -52,8 +52,10 @@ export default function App() {
   const conv3Filters = getSlider("filters3", 8);
   const rgb = dataset === "cifar-10";
   
-  // Defining the initial model for forward pass
-  const [model, setModel] = useState<tf.LayersModel | null>(createConvModel(
+  // Defining the initial model for forward pass. Uses the lazy useState initializer form so
+  // createConvModel only runs on mount, not on every re-render (a plain value argument would
+  // otherwise allocate and immediately orphan a full model's worth of tensors on every render)
+  const [model, setModel] = useState<tf.LayersModel | null>(() => createConvModel(
         rgb,
         stride,
         padding,
@@ -63,26 +65,105 @@ export default function App() {
         conv3Filters,
         dataset
       ));
-  
+
   const [latentPoints, setPoints] = useState<AppElements.LatentPoint[]>([]);
   const [userLatentPoint, setUserPoint] = useState<AppElements.LatentPoint | null>(null);
 
   const [maxActivations, setMaxActivations] = useState<tf.Tensor[]>([]);
   const [activationsUser, setActivationsUser] = useState<tf.Tensor[]>([]);
-  
-  // Function that updates the model whenever the value of any of the sliders change 
+
+  // Refs mirror the tensor/model-holding state above, purely so disposal can read "what's current"
+  // without going through a setState updater callback. React (in StrictMode) may invoke updater
+  // callbacks twice to help surface impurities - fine for pure state transitions, but disposing a
+  // tensor is a side effect, so doing it inside an updater double-frees. Refs sidestep that: they're
+  // plain mutable values React never replays.
+  const modelRef = useRef(model);
+  const pointsRef = useRef<AppElements.LatentPoint[]>([]);
+  const userPointRef = useRef<AppElements.LatentPoint | null>(null);
+  const maxActivationsRef = useRef<tf.Tensor[]>([]);
+  const activationsUserRef = useRef<tf.Tensor[]>([]);
+
+  // Swaps in a new preview model, releasing the outgoing one. Goes through releaseModel (rather
+  // than calling .dispose() directly) because the outgoing model may be one nn.js handed out
+  // (a paused snapshot or the final trained model) - releaseModel keeps nn.js's own bookkeeping
+  // in sync so it never later touches an already-disposed model. Safe for plain createConvModel
+  // models too, which nn.js never tracks.
+  function replaceModel(next: tf.LayersModel | null) {
+    const prev = modelRef.current;
+    if (prev && prev !== next) releaseModel(prev);
+    modelRef.current = next;
+    setModel(next);
+  }
+
+  function replaceActivationsUser(next: tf.Tensor[]) {
+    activationsUserRef.current.forEach(t => t.dispose());
+    activationsUserRef.current = next;
+    setActivationsUser(next);
+  }
+
+  function replaceUserPoint(next: AppElements.LatentPoint | null) {
+    userPointRef.current?.imageSrc?.dispose();
+    userPointRef.current = next;
+    setUserPoint(next);
+  }
+
+  function replaceMaxActivations(next: tf.Tensor[]) {
+    maxActivationsRef.current.forEach(t => t.dispose());
+    maxActivationsRef.current = next;
+    setMaxActivations(next);
+  }
+
+  function replacePoints(next: AppElements.LatentPoint[]) {
+    pointsRef.current.forEach(p => p.imageSrc?.dispose());
+    pointsRef.current = next;
+    setPoints(next);
+  }
+
+  // Function that updates the model whenever the value of any of the sliders change
   useEffect(() => {
-    setModel(createConvModel(
-        rgb,
-        stride,
-        padding,
-        kernelSize,
-        conv1Filters,
-        conv2Filters,
-        conv3Filters, 
-        dataset
+    replaceModel(createConvModel(
+      rgb,
+      stride,
+      padding,
+      kernelSize,
+      conv1Filters,
+      conv2Filters,
+      conv3Filters,
+      dataset
     ));
-  }, [rgb, padding, kernelSize, conv1Filters, conv2Filters]); 
+  }, [rgb, padding, kernelSize, conv1Filters, conv2Filters]);
+
+  // The activations wrapper only needs to be rebuilt when the model itself changes, not on every
+  // canvas stroke - it wraps model's existing layers (no new weight tensors), so it's not disposed here
+  const activationModel = useMemo(() => {
+    if (!model) return null;
+    const outputs: tf.SymbolicTensor[] = [
+      model.getLayer("conv1").output as tf.SymbolicTensor,
+      model.getLayer("conv2").output as tf.SymbolicTensor,
+      model.getLayer("conv3").output as tf.SymbolicTensor,
+      model.getLayer("dense1").output as tf.SymbolicTensor,
+      model.getLayer("dense2").output as tf.SymbolicTensor,
+    ];
+    return tf.model({
+      inputs: model.inputs,
+      outputs: outputs
+    });
+  }, [model]);
+
+  // ActivationGrid/FCGrid key their redraw effect off the identity of the `activations` array they
+  // receive. Slicing inline in JSX (maxActivations.slice(...)) allocates a brand new array on every
+  // single App render, whether or not maxActivations/activationsUser actually changed - which made
+  // those components re-run their whole tensor-processing pipeline (unstack + recolor + toPixels)
+  // on every unrelated re-render instead of only when there's genuinely new data to show. Memoizing
+  // the slices keeps their identity stable across renders that don't touch the underlying arrays.
+  const maxActivationsConv1 = useMemo(() => maxActivations.slice(0, 1), [maxActivations]);
+  const maxActivationsConv2 = useMemo(() => maxActivations.slice(1, 2), [maxActivations]);
+  const maxActivationsConv3 = useMemo(() => maxActivations.slice(2, 3), [maxActivations]);
+  const activationsUserConv1 = useMemo(() => activationsUser.slice(0, 1), [activationsUser]);
+  const activationsUserConv2 = useMemo(() => activationsUser.slice(1, 2), [activationsUser]);
+  const activationsUserConv3 = useMemo(() => activationsUser.slice(2, 3), [activationsUser]);
+  const activationsUserFc1 = useMemo(() => activationsUser.slice(3, 4), [activationsUser]);
+  const activationsUserFc2 = useMemo(() => activationsUser.slice(4, 5), [activationsUser]);
 
   // Handling forward passes on canvas updates
   const handleCanvasUpdate = async (canvas: HTMLCanvasElement) => {
@@ -99,35 +180,25 @@ export default function App() {
         .expandDims(0);
     });
 
-    // Getting activations
-    const outputs: tf.SymbolicTensor[] = [
-      model!.getLayer("conv1").output as tf.SymbolicTensor,
-      model!.getLayer("conv2").output as tf.SymbolicTensor,
-      model!.getLayer("conv3").output as tf.SymbolicTensor,
-      model!.getLayer("dense1").output as tf.SymbolicTensor,
-      model!.getLayer("dense2").output as tf.SymbolicTensor,
-    ]
-    
-    const activationModel = tf.model({
-      inputs: model!.inputs,
-      outputs: outputs
-    });
+    const newActivationsUser = activationModel!.predict(tensor) as tf.Tensor[];
+    replaceActivationsUser(newActivationsUser);
 
-    setActivationsUser(activationModel.predict(tensor) as tf.Tensor[])
-    
     // Computing prediction and syncing GPU and browser data
     const prediction = model?.predict(tensor) as tf.Tensor;
-    const predictedValue = prediction.argMax(1).dataSync()[0];
-    
+    const predictedClass = prediction.argMax(1);
+    const predictedValue = predictedClass.dataSync()[0];
+    predictedClass.dispose();
+
     // Computing projection of user input on the latent space
     if (latentPoints.length > 0) {
       const embedding2D = await projectTo2D(tensor);
-      setUserPoint({
+      const newImageSrc = tensor.gather(0);
+      replaceUserPoint({
         id: latentPoints.length,
         x: embedding2D[0][0],
         y: embedding2D[0][1],
         label: predictedValue,
-        imageSrc: tensor.gather(0),
+        imageSrc: newImageSrc,
         imageSrcUrl: "",
         color: 0x999999,
         radius: 14
@@ -136,6 +207,7 @@ export default function App() {
 
     // Manual final garbage collection of tensors
     prediction.dispose();
+    tensor.dispose();
   };
   
   // Assyncronous function to handle training when training button is clicked
@@ -149,26 +221,19 @@ export default function App() {
     setTrainAccData([]);
     setValAccData([]);
     
-    // Set the model inside App.tsx to null to free space 
-    setModel(null);
+    // Set the model inside App.tsx to null to free space
+    replaceModel(null);
     // Start training process and wait (within the function) until it finishes
-    await startTraining(
+    const trainedModel = await startTraining(
       (batch: number, loss: number, acc: number, maxActivations: tf.Tensor[]) => {
         setTrainLossData(prev => [...prev, { batch, loss }]);
         setTrainAccData(prev => [...prev, { batch, acc }]);
-        setMaxActivations(prev => {
-          prev.forEach(t => t.dispose());
-          return [...maxActivations];
-        });
+        replaceMaxActivations(maxActivations);
       },
       (batch: number, valLoss: number, valAcc: number, points: AppElements.LatentPoint[]) => {
         setValLossData(prev => [...prev, { batch, valLoss }]);
         setValAccData(prev => [...prev, { batch, valAcc }]);
-        setPoints(prev => {
-          // Explicitly free GPU memory
-          prev.forEach(p => p.imageSrc?.dispose());
-          return [...points];
-        });
+        replacePoints(points);
       },
       rgb,
       padding,
@@ -180,14 +245,22 @@ export default function App() {
     );
     setTrainingStarted(false);
     setTrainingActive(false);
+
+    // If training finished on its own (no explicit Stop/Restart), show the actual trained model
+    // so canvas predictions reflect it. On an explicit stop, stopTraining() already reset the
+    // preview model - leave it alone here; the returned snapshot is an unpinned orphan that
+    // nn.js will clean up itself the next time training starts.
+    if (!isTrainingStopped()) {
+      replaceModel(trainedModel);
+    }
   };
-  
+
   /*
   Dictates what happens when training is paused. Sets the training active state to false, paused state to true and signals the training process to pause through the nn module
   */
   async function pauseTraining(){
     setTrainingActive(false);
-    setModel(setPaused(true));
+    replaceModel(setPaused(true));
   }
 
   /*
@@ -224,7 +297,7 @@ export default function App() {
     setValLossData([]);
     setTrainAccData([]);
     setValAccData([]);
-    setModel(createConvModel(
+    replaceModel(createConvModel(
       rgb,
       stride,
       padding,
@@ -234,9 +307,9 @@ export default function App() {
       conv3Filters,
       dataset
     ));
-    setPoints([]);
-    setMaxActivations([]);
-    setUserPoint(null);
+    replacePoints([]);
+    replaceMaxActivations([]);
+    replaceUserPoint(null);
   }
 
   // // Defining dataset selection state variable
@@ -452,8 +525,8 @@ export default function App() {
             {/* If the dataset is CIFAR-10 use buttons, otherwise use the canvas */}
             <AppElements.SquarePanel title="Custom Input" subtitle={<AppElements.InfoButton text="Draw your own input, see how it activates the filters, get a class prediction for it, and finally see where it lands on the embedding space."/>} training={!trainingActive} latentLock={false} epoch={0} height={300}>
               {dataset === "cifar-10" ? 
-                (<AppElements.CifarPanel onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} cifarClass={cifarClass} setCifarClass={setCifarClass} trainingActive={trainingActive} datasetChanged={datasetChanged} setDatasetChanged={setDatasetChanged} />) :
-                (!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} brushSize={9} /> : <AppElements.EmptyCanvas setUserPoint={setUserPoint} setActivationsUser={setActivationsUser} size={240} />)}
+                (<AppElements.CifarPanel onExport={handleCanvasUpdate} setUserPoint={replaceUserPoint} setActivationsUser={replaceActivationsUser} cifarClass={cifarClass} setCifarClass={setCifarClass} trainingActive={trainingActive} datasetChanged={datasetChanged} setDatasetChanged={setDatasetChanged} />) :
+                (!trainingActive? <AppElements.DrawCanvas onExport={handleCanvasUpdate} setUserPoint={replaceUserPoint} setActivationsUser={replaceActivationsUser} size={240} brushSize={9} /> : <AppElements.EmptyCanvas setUserPoint={replaceUserPoint} setActivationsUser={replaceActivationsUser} size={240} />)}
               </AppElements.SquarePanel>
           </div>
 
@@ -509,9 +582,9 @@ export default function App() {
                   justifyContent: "space-around"
                 }}
               >
-                <AppElements.ActivationGrid title="Conv Layer 1" activations={maxActivations.slice(0, 1)} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
-                <AppElements.ActivationGrid title="Conv Layer 2" activations={maxActivations.slice(1, 2)} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
-                <AppElements.ActivationGrid title="Conv Layer 3" activations={maxActivations.slice(2, 3)} count={sliders.find(slider => slider.key === "filters3")?.value} columns={8} width={95} />
+                <AppElements.ActivationGrid title="Conv Layer 1" activations={maxActivationsConv1} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 2" activations={maxActivationsConv2} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} />
+                <AppElements.ActivationGrid title="Conv Layer 3" activations={maxActivationsConv3} count={sliders.find(slider => slider.key === "filters3")?.value} columns={8} width={95} />
               </div>
             </div>
 
@@ -566,9 +639,9 @@ export default function App() {
                     alignItems: "center"
                   }}
                 >
-                  <AppElements.ActivationGrid title="Conv Layer 1" activations={activationsUser.slice(0, 1)} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} width={40}/>
-                  <AppElements.ActivationGrid title="Conv Layer 2" activations={activationsUser.slice(1, 2)} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} width={40}/>
-                  <AppElements.ActivationGrid title="Conv Layer 3" activations={activationsUser.slice(2, 3)} count={sliders.find(slider => slider.key === "filters3")?.value} columns={8} width={95}/>
+                  <AppElements.ActivationGrid title="Conv Layer 1" activations={activationsUserConv1} count={sliders.find(slider => slider.key === "filters1")?.value} columns={4} width={40}/>
+                  <AppElements.ActivationGrid title="Conv Layer 2" activations={activationsUserConv2} count={sliders.find(slider => slider.key === "filters2")?.value} columns={4} width={40}/>
+                  <AppElements.ActivationGrid title="Conv Layer 3" activations={activationsUserConv3} count={sliders.find(slider => slider.key === "filters3")?.value} columns={8} width={95}/>
                 </div>
 
                 <div
@@ -579,8 +652,8 @@ export default function App() {
                     alignItems: "center",
                   }}
                 >
-                  <AppElements.FCGrid title="FC Layer 1" fcActivations={activationsUser.slice(3, 4)} count={64} />
-                  <AppElements.FCGrid title="FC Layer 2" fcActivations={activationsUser.slice(4, 5)} count={10} rowsPerColumn={10} />
+                  <AppElements.FCGrid title="FC Layer 1" fcActivations={activationsUserFc1} count={64} />
+                  <AppElements.FCGrid title="FC Layer 2" fcActivations={activationsUserFc2} count={10} rowsPerColumn={10} />
                 </div>
               </div>
             </div>

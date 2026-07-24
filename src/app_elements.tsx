@@ -1044,11 +1044,19 @@ export function ActivationGrid({
   columns?: number;
   width?: number;
 }) {
-  const [filterActivations, setFilterActivations] = useState<string[]>([])
+  // One persistent canvas element per filter slot, drawn into directly. Previously this rendered
+  // via a throwaway `document.createElement("canvas")` + toDataURL() + <img src> per filter per
+  // update - none of those are tf.js tensors, so none of it showed up in tf.memory(), but browsers
+  // are slow to reclaim GPU-backed canvas/decoded-image memory under that kind of per-filter,
+  // every-15-batches churn. Reusing the same <canvas> elements and drawing straight into them with
+  // tf.browser.toPixels avoids the base64 round-trip and the repeated throwaway canvas/image churn.
+  const canvasRefs = useRef<(HTMLCanvasElement | null)[]>([]);
 
   useEffect(() => {
     if (activations.length == 0) {
-      setFilterActivations([]);
+      canvasRefs.current.forEach(canvas => {
+        canvas?.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+      });
       return;
     }
 
@@ -1061,8 +1069,8 @@ export function ActivationGrid({
       const paletteTensor = tf.tensor2d(CONTINUOUS_MAGMA);
 
       // Mapping each tensor processing step into an array of promises
-      const promises = channelsArray.map(async (activationTensor) => {
-        const localCanvas = document.createElement("canvas");
+      const promises = channelsArray.map(async (activationTensor, i) => {
+        const canvas = canvasRefs.current[i];
 
         const processedTensor = tf.tidy(() => {
           const min = activationTensor.min();
@@ -1075,20 +1083,18 @@ export function ActivationGrid({
           // return activationTensor.sub(min).div(range).mul(255).toInt() as tf.Tensor2D;
         });
 
-        // Waiting for the pixels to be drawn to the canvas
-        await tf.browser.toPixels(processedTensor, localCanvas);
-        const dataUrl = localCanvas.toDataURL();
+        // Drawing straight onto the persistent canvas for this filter slot
+        if (canvas) {
+          await tf.browser.toPixels(processedTensor, canvas);
+        }
 
         // Cleaning up individual tensors
         processedTensor.dispose();
         activationTensor.dispose();
-        
-        return dataUrl;
       });
 
-      // Wait for ALL canvases to finish rendering
-      const urls = await Promise.all(promises);
-      setFilterActivations(urls);
+      // Wait for all filters to finish rendering
+      await Promise.all(promises);
 
       // Cleaning up individual tensors
       squeezedTensor.dispose();
@@ -1146,20 +1152,16 @@ export function ActivationGrid({
               }}
               title={`Filter ${i + 1}`}
             >
-              {filterActivations.length > 0 && (
-                <img
-                  src={filterActivations[i]}
-                  alt={`Filter ${i} Activation Map`}
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    borderRadius: 8,
-                    objectFit: "cover",
-                    background: "white",
-                    display: "block",
-                  }}
-                />
-              )}
+              <canvas
+                ref={(el) => { canvasRefs.current[i] = el; }}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  borderRadius: 8,
+                  objectFit: "cover",
+                  display: "block",
+                }}
+              />
             </div>
           );
         })}
