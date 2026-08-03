@@ -1,4 +1,4 @@
-# Welcome to SeeNN Visualizer!
+# Welcome to SeeNN Visualizer 😁
 
 <br>
 <div align="center">
