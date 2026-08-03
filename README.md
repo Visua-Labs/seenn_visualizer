@@ -8,7 +8,7 @@
 </div>
 <br>
 
-We present **[SeeNN Visualizer](seenn-visualizer.netlify.app)**, an interactive visualization and interpretability pipeline designed to foster intuitive comprehension of CNN training dynamics. Drawing inspiration from established MLP interpretability frameworks, SeeNN Visualizer bridges traditional CNN interpretability techniques with novel temporal tracking. It integrates classic paradigms, enabling users to author custom inputs, witness real-time filter activations, and observe animated dimensionality-reduced representations of the latent space, with visual tracking of evolving kernels throughout training. By synthesizing these approaches, our system provides a comprehensive, dual-perspective experience of both inference and training, offering deeper insights into what a network learns as it learns.
+We present **[SeeNN Visualizer](https://seenn-visualizer.netlify.app/)**, an interactive visualization and interpretability pipeline designed to foster intuitive comprehension of CNN training dynamics. Drawing inspiration from established MLP interpretability frameworks, SeeNN Visualizer bridges traditional CNN interpretability techniques with novel temporal tracking. It integrates classic paradigms, enabling users to author custom inputs, witness real-time filter activations, and observe animated dimensionality-reduced representations of the latent space, with visual tracking of evolving kernels throughout training. By synthesizing these approaches, our system provides a comprehensive, dual-perspective experience of both inference and training, offering deeper insights into what a network learns as it learns.
 
 ## Attributions
 
