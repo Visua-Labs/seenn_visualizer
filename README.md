@@ -10,6 +10,12 @@
 
 We present **[SeeNN Visualizer](https://seenn-visualizer.netlify.app/)**, an interactive visualization and interpretability pipeline designed to foster intuitive comprehension of CNN training dynamics. Drawing inspiration from established MLP interpretability frameworks, SeeNN Visualizer bridges traditional CNN interpretability techniques with novel temporal tracking. It integrates classic paradigms, enabling users to author custom inputs, witness real-time filter activations, and observe animated dimensionality-reduced representations of the latent space, with visual tracking of evolving kernels throughout training. By synthesizing these approaches, our system provides a comprehensive, dual-perspective experience of both inference and training, offering deeper insights into what a network learns as it learns.
 
+---
+
+## Building Your Own Version
+
+If you want to run it locally to make some changes and build your own version of the app, that's absolutely possible. For starters, make sure you have [`npm`](https://www.npmjs.com/) installed, then run `git clone https://github.com/Visua-Labs/seenn_visualizer.git` to clone the repo, navigate inside the repo folder with `cd seenn_visualizer`, and install all the dependencies with `npm install`. At this point, you'll be able to run it locally with `npm run dev`.
+
 ## Attributions
 
 If you found this work interesting and helpful to your own research, please cite it:
